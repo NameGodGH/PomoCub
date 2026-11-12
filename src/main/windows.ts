@@ -1,0 +1,274 @@
+/**
+ * 小熊蕃茄 —— 窗口管理（主窗 / 悬浮窗 / 强拦截遮挡层 / 快速捕捉）
+ */
+import { BrowserWindow, screen, shell } from 'electron'
+import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import type { AppSettings } from '../shared/types'
+
+export type BroadcastEvent =
+  | { type: 'snapshot'; data: unknown }
+  | { type: 'bear'; data: { kind: string; message: string } }
+  | { type: 'shield'; data: { action: 'show' | 'hide'; processName?: string } }
+  | { type: 'settings-changed'; data: AppSettings }
+  | { type: 'tasks-changed'; data?: unknown }
+  | { type: 'note-added'; data: { content: string } }
+  | { type: 'quickadd-done'; data?: unknown }
+
+const PRELOAD = join(__dirname, '../preload/index.js')
+
+function rendererUrl(hash?: string): string {
+  // electron-vite dev server
+  if (process.env['ELECTRON_RENDERER_URL']) {
+    const base = process.env['ELECTRON_RENDERER_URL'] as string
+    return hash ? `${base}/#${hash}` : base
+  }
+  const file = join(__dirname, '../renderer/index.html')
+  return hash ? `file://${file}#${hash}` : `file://${file}`
+}
+
+function iconPath(): string | null {
+  for (const p of [
+    join(__dirname, '../../assets/icon-32.png'),
+    join(process.cwd(), 'assets/icon-32.png')
+  ]) {
+    if (existsSync(p)) return p
+  }
+  return null
+}
+
+export class WindowManager {
+  private main: BrowserWindow | null = null
+  private float: BrowserWindow | null = null
+  private quickadd: BrowserWindow | null = null
+  private shields: BrowserWindow[] = []
+  private settings: AppSettings | null = null
+  private onCloseToTray: () => void = () => {}
+
+  setSettings(s: AppSettings): void {
+    this.settings = s
+  }
+
+  setCloseToTrayHandler(fn: () => void): void {
+    this.onCloseToTray = fn
+  }
+
+  /* ---------- 主窗 ---------- */
+
+  mainWindow(): BrowserWindow {
+    if (this.main && !this.main.isDestroyed()) return this.main
+    const win = new BrowserWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 960,
+      minHeight: 620,
+      show: false,
+      autoHideMenuBar: true,
+      icon: iconPath() ?? undefined,
+      webPreferences: {
+        preload: PRELOAD,
+        sandbox: false,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+    win.on('ready-to-show', () => win.show())
+    win.on('close', (e) => {
+      // 关闭即最小化到托盘
+      e.preventDefault()
+      win.hide()
+      this.onCloseToTray()
+    })
+    win.webContents.setWindowOpenHandler((details) => {
+      void shell.openExternal(details.url)
+      return { action: 'deny' }
+    })
+    void win.loadURL(rendererUrl())
+    this.main = win
+    return win
+  }
+
+  showMain(): void {
+    const w = this.mainWindow()
+    if (w.isMinimized()) w.restore()
+    w.show()
+    w.focus()
+  }
+
+  /* ---------- 悬浮窗 ---------- */
+
+  floatWindow(): BrowserWindow {
+    if (this.float && !this.float.isDestroyed()) return this.float
+    const s = this.settings
+    const win = new BrowserWindow({
+      width: 252,
+      height: 188,
+      show: false,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      webPreferences: {
+        preload: PRELOAD,
+        sandbox: false,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+    win.setAlwaysOnTop(true, 'screen-saver')
+    if (s?.floatPosition) {
+      win.setPosition(s.floatPosition.x, s.floatPosition.y, false)
+    } else {
+      const display = screen.getPrimaryDisplay()
+      win.setPosition(display.workArea.x + display.workArea.width - 268, display.workArea.y + 16, false)
+    }
+    win.on('ready-to-show', () => {
+      if (this.settings?.floatEnabled !== false) win.show()
+    })
+    win.on('moved', () => {
+      if (!this.onFloatMoved) return
+      const [x, y] = win.getPosition()
+      this.onFloatMoved(x, y)
+    })
+    void win.loadURL(rendererUrl('float'))
+    this.float = win
+    return win
+  }
+
+  private onFloatMoved: ((x: number, y: number) => void) | null = null
+  setFloatMovedHandler(fn: (x: number, y: number) => void): void {
+    this.onFloatMoved = fn
+  }
+
+  showFloat(): void {
+    const f = this.floatWindow()
+    f.show()
+  }
+
+  hideFloat(): void {
+    if (this.float && !this.float.isDestroyed()) this.float.hide()
+  }
+
+  setFloatClickThrough(on: boolean): void {
+    if (this.float && !this.float.isDestroyed()) {
+      this.float.setIgnoreMouseEvents(on, { forward: true })
+    }
+  }
+
+  /* ---------- 快速捕捉 ---------- */
+
+  quickAdd(mode: 'task' | 'note'): void {
+    if (this.quickadd && !this.quickadd.isDestroyed()) {
+      this.quickadd.close()
+    }
+    const win = new BrowserWindow({
+      width: 460,
+      height: 132,
+      show: false,
+      frame: false,
+      resizable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      webPreferences: {
+        preload: PRELOAD,
+        sandbox: false,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+    win.setAlwaysOnTop(true, 'screen-saver')
+    win.on('ready-to-show', () => {
+      win.show()
+      win.focus()
+    })
+    win.on('blur', () => {
+      if (!win.isDestroyed()) win.close()
+    })
+    void win.loadURL(rendererUrl(mode === 'note' ? 'quickadd-note' : 'quickadd'))
+    this.quickadd = win
+  }
+
+  /* ---------- 强拦截遮挡层（每个显示器铺满） ---------- */
+
+  showShield(processName: string): void {
+    if (this.shields.length > 0) {
+      this.broadcast('shield', { action: 'show', processName })
+      return
+    }
+    for (const display of screen.getAllDisplays()) {
+      const win = new BrowserWindow({
+        x: display.bounds.x,
+        y: display.bounds.y,
+        width: display.bounds.width,
+        height: display.bounds.height,
+        show: false,
+        frame: false,
+        fullscreen: true,
+        skipTaskbar: true,
+        resizable: false,
+        movable: false,
+        enableLargerThanScreen: true,
+        alwaysOnTop: true,
+        backgroundColor: '#00000000',
+        webPreferences: {
+          preload: PRELOAD,
+          sandbox: false,
+          contextIsolation: true,
+          nodeIntegration: false
+        }
+      })
+      win.setAlwaysOnTop(true, 'screen-saver')
+      win.on('ready-to-show', () => win.show())
+      win.setFullScreen(true)
+      void win.loadURL(rendererUrl(`shield?p=${encodeURIComponent(processName)}`))
+      this.shields.push(win)
+    }
+  }
+
+  hideShield(): void {
+    for (const w of this.shields) {
+      if (!w.isDestroyed()) w.destroy()
+    }
+    this.shields = []
+  }
+
+  get shieldVisible(): boolean {
+    return this.shields.length > 0
+  }
+
+  /* ---------- 广播 ---------- */
+
+  broadcast(type: BroadcastEvent['type'], data?: unknown): void {
+    const targets = [this.main, this.float, this.quickadd, ...this.shields]
+    for (const w of targets) {
+      if (w && !w.isDestroyed()) {
+        w.webContents.send('pc:event', { type, data })
+      }
+    }
+  }
+
+  /* ---------- 任务栏进度 ---------- */
+
+  setTaskbarProgress(remain: number, total: number): void {
+    const w = this.main
+    if (!w || w.isDestroyed() || total <= 0) return
+    w.setProgressBar(Math.max(0, Math.min(1, remain / total)), { mode: 'normal' })
+  }
+
+  clearTaskbarProgress(): void {
+    const w = this.main
+    if (w && !w.isDestroyed()) w.setProgressBar(-1)
+  }
+
+  destroyAll(): void {
+    this.hideShield()
+    for (const w of [this.main, this.float, this.quickadd]) {
+      if (w && !w.isDestroyed()) w.destroy()
+    }
+    this.main = null
+    this.float = null
+    this.quickadd = null
+  }
+}

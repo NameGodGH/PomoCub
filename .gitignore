@@ -1,0 +1,26 @@
+# 依赖
+node_modules/
+
+# 构建产物与发布包（便携版 exe 改由 GitHub Releases 分发，不进仓库）
+out/
+dist/
+release/
+
+# 运行数据与日志（绝不提交用户数据）
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.lock
+
+# 测试脚本产生的临时文件
+t1.db*
+t2.db*
+test-settings.db*
+
+# TypeScript 增量
+*.tsbuildinfo
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db

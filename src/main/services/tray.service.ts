@@ -1,0 +1,111 @@
+/**
+ * 小熊蕃茄 —— 系统托盘（常驻：倒计时 tooltip + 快捷菜单）
+ */
+import { Tray, Menu, nativeImage, app } from 'electron'
+import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import type { PomodoroSnapshot } from '../../shared/types'
+import { daysUntilGaokao } from '../../shared/types'
+
+export interface TrayActions {
+  showMain(): void
+  toggleFloat(show: boolean): void
+  startOrPause(): void
+  openQuickAdd(): void
+  quit(): void
+}
+
+export class TrayService {
+  private tray: Tray | null = null
+  private lastSnapshot: PomodoroSnapshot | null = null
+  private gaokaoDate = ''
+  private floatVisible = true
+
+  constructor(private actions: TrayActions) {}
+
+  private iconFile(): string {
+    const focus = this.lastSnapshot && (this.lastSnapshot.state === 'focusing' || this.lastSnapshot.state === 'paused')
+    const candidates = focus
+      ? [join(process.cwd(), 'assets/tray-16.png'), join(__dirname, '../../assets/tray-16.png')]
+      : [join(process.cwd(), 'assets/tray-16-bw.png'), join(__dirname, '../../assets/tray-16-bw.png')]
+    for (const p of candidates) if (existsSync(p)) return p
+    return candidates[0]
+  }
+
+  init(gaokaoDate: string): void {
+    this.gaokaoDate = gaokaoDate
+    this.tray = new Tray(nativeImage.createFromPath(this.iconFile()))
+    this.tray.setToolTip(this.tooltipText())
+    this.rebuildMenu()
+    this.tray.on('double-click', () => this.actions.showMain())
+  }
+
+  setGaokaoDate(d: string): void {
+    this.gaokaoDate = d
+    this.updateTooltip()
+  }
+
+  setFloatVisible(v: boolean): void {
+    this.floatVisible = v
+    this.rebuildMenu()
+  }
+
+  onSnapshot(s: PomodoroSnapshot): void {
+    const stateChanged =
+      !this.lastSnapshot || this.lastSnapshot.state !== s.state || this.lastSnapshot.remainSeconds - s.remainSeconds > 60
+    this.lastSnapshot = s
+    this.updateTooltip()
+    if (stateChanged) this.rebuildMenu()
+  }
+
+  private tooltipText(): string {
+    const s = this.lastSnapshot
+    const days = this.gaokaoDate ? daysUntilGaokao(this.gaokaoDate) : null
+    if (s && (s.state === 'focusing' || s.state === 'paused')) {
+      const mm = String(Math.floor(s.remainSeconds / 60)).padStart(2, '0')
+      const ss = String(s.remainSeconds % 60).padStart(2, '0')
+      const state = s.state === 'paused' ? '已暂停' : '剩余'
+      return `小熊蕃茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}`
+    }
+    if (s && (s.state === 'break' || s.state === 'long-break')) {
+      return `小熊蕃茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}`
+    }
+    return `小熊蕃茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}`
+  }
+
+  private updateTooltip(): void {
+    if (this.tray) this.tray.setToolTip(this.tooltipText())
+  }
+
+  private rebuildMenu(): void {
+    if (!this.tray) return
+    const s = this.lastSnapshot
+    let toggleLabel = '开始专注 (Alt+Shift+S)'
+    if (s?.state === 'focusing') toggleLabel = '暂停专注'
+    else if (s?.state === 'paused') toggleLabel = '继续专注'
+    else if (s?.state === 'break' || s?.state === 'long-break') toggleLabel = '跳过休息'
+
+    const menu = Menu.buildFromTemplate([
+      { label: toggleLabel, click: () => this.actions.startOrPause() },
+      { label: '快速添加任务 (Alt+Shift+Q)', click: () => this.actions.openQuickAdd() },
+      { type: 'separator' },
+      {
+        label: this.floatVisible ? '隐藏悬浮窗' : '显示悬浮窗',
+        click: () => this.actions.toggleFloat(!this.floatVisible)
+      },
+      { label: '打开主界面', click: () => this.actions.showMain() },
+      { type: 'separator' },
+      { label: '退出小熊蕃茄', click: () => this.actions.quit() }
+    ])
+    this.tray.setContextMenu(menu)
+  }
+
+  destroy(): void {
+    if (this.tray) {
+      this.tray.destroy()
+      this.tray = null
+    }
+  }
+}
+
+export { app }
