@@ -1,0 +1,112 @@
+# 🐻 小熊蕃茄 PomoCub
+
+**面向高考生的 Windows 桌面番茄钟 + 防分心学习工具** —— 本地单机、无需账号、数据不出本机。
+
+🧸🧸🧸
+因本人是高中生，要参加27年高考，近期没有太多时间搞代码，欢迎各位在Issues上提，我有时间会迭代，方便和我一样需要工具来实现自律的人。如果好用，请给我一个star吧！
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
+[![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
+[![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
+[![Version](https://img.shields.io/badge/version-0.1.4-ff6b57)]()
+
+> 电脑既是学习工具，也是最大的娱乐入口。小熊蕃茄为「在电脑前备考」这个场景而生：
+> 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
+
+---
+
+## ✨ 功能亮点
+
+| 模块 | 说明 |
+|---|---|
+| 🍅 **三模式番茄钟** | 标准番茄 / 正计时刷题 / 一次性倒计时；严格（不可暂停）与宽容两档自律模式 |
+| 🛡️ **两档防分心**（核心差异） | **温和**：切到黑名单软件小熊提醒并记录；**学霸强拦截**：专注期仅白名单可用，其余全屏遮挡 + 冷静确认 + 如实记录 |
+| 📋 **任务级拦截策略** | 每个任务可单独指定档位；按科目自动放行学习软件（数学→计算器/GeoGebra，英语→词典） |
+| 🧸 **陪伴式小熊** | 陪学动画、走神提醒、鼓励与安慰、成长里程碑、高考许愿墙——是学伴，不是监工 |
+| 📊 **学习统计** | 今日概览、学科时间分布（发现偏科）、7 日趋势、走神分析与误报标记 |
+| 🎓 **高考场景** | 高考倒计时常驻（今日页/悬浮窗/托盘）；**自定义考试倒计时**（如浙江首考）；浙江 7 选 3 选科向导 |
+| 🪟 **桌面级交互** | 双模式悬浮窗（计时/计划速览、半透明、点击穿透不挡网课）、托盘常驻、任务栏进度、全局快捷键 |
+| 💬 **励志名言** | 今日页 50 条名言库，每 30 分钟轮换一条 |
+| 🔒 **隐私承诺** | 窗口监测仅记录「进程名 + 时间」，不截屏、不记录输入、不联网上传；全部数据只存本机 |
+
+## 📥 下载与运行
+
+**方式一：便携版（推荐，零安装）**
+
+- 本仓库 [`release/`](./release) 目录内附最新便携版：`小熊蕃茄便携版-0.1.4.exe`
+- 也可到 **Releases** 页面下载：双击即用，数据保存在 `C:\Users\<你>\AppData\Roaming\pomocub`
+- 系统要求：Windows 10 1809+ / Windows 11（x64）
+
+**方式二：从源码运行**
+
+```bash
+git clone https://github.com/<你的用户名>/PomoCub.git
+cd PomoCub
+npm install      # .npmrc 已配置国内镜像；无需任何 C++ 编译环境
+npm run dev      # 开发模式（热重载）
+```
+
+## ⌨️ 快捷键
+
+| 键 | 功能 |
+|---|---|
+| `Alt+Shift+S` | 开始 / 暂停 / 继续 / 跳过休息 |
+| `Alt+Shift+Q` | 快速添加任务（全局迷你窗） |
+| `Alt+Shift+N` | 专注速记（不打断当前学习） |
+| `Alt+Shift+M` | 呼出主界面 |
+
+## 🚀 开发命令
+
+```bash
+npm run dev        # 开发（HMR）
+npm test           # 单元测试（vitest，状态机 + 统计纯函数）
+npm run typecheck  # 类型检查（tsc + vue-tsc）
+npm run build      # 生产构建
+npm run dist       # 打包便携版 exe（dist/小熊蕃茄便携版-x.y.z.exe）
+node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不碰真实数据；发版前必跑）
+```
+
+> 详细的目录结构说明、架构决策与换机开发步骤见 [开发指南.md](./开发指南.md)。
+
+## 🗺️ 路线图
+
+- [x] MVP：番茄三模式 / 待办与科目 / 两档防分心 / 小熊陪伴 / 基础统计 / 悬浮窗与托盘
+- [ ] V1.x：网站拦截（hosts/浏览器扩展）、定时锁机、自律密码、模拟考试模式、白噪音、日报周报
+- [ ] V2.x：习惯打卡、艾宾浩斯复习建议、主题装扮、桌面宠物
+- 完整规划见 [小熊蕃茄功能设计-V1.0.md](./小熊蕃茄功能设计-V1.0.md)
+
+## 📄 文档
+
+- [小熊蕃茄功能设计-V1.0.md](./小熊蕃茄功能设计-V1.0.md) —— 产品设计定稿（模块/状态机/分期路线）
+- [开发指南.md](./开发指南.md) —— 目录职责 / 换机开发 / 发版流程
+- [plans/技术选型论证-2026-11-07.md](./plans/技术选型论证-2026-11-07.md) —— Electron vs Tauri vs WPF 决策矩阵
+
+## 📜 许可证
+
+[MIT License](./LICENSE) © 2026 蔡骐阳
+
+软件内置声明：**作者 蔡骐阳 · 授权高考生免费试用**。
+
+---
+
+# 🐻 PomoCub (English)
+
+**A Windows desktop Pomodoro + anti-distraction study tool for Chinese Gaokao (college entrance exam) students.** Fully offline — no account, no cloud, your data never leaves your PC.
+
+PomoCub addresses a unique pain point: the same PC is both a study tool (online classes, dictionaries, Office) and the biggest source of distraction (games, videos). It ships with:
+
+- 🍅 **3 timer modes** — classic Pomodoro, stopwatch for problem-solving drills, one-shot countdown; strict / lenient discipline modes
+- 🛡️ **Two-tier distraction blocking** — *Gentle*: bear reminds you and logs when you switch to blacklisted apps; *Strict Focus*: full-screen shield on anything not whitelisted (online-class, dictionary and Office apps stay available), with a 5-second calm-down confirm and honest logging
+- 📋 **Per-task policy** — each task can override the blocking tier; subjects auto-whitelist their tools (Math → calculator/GeoGebra)
+- 🧸 **A companion bear** — study animations, gentle nudges, encouragement, milestones and a "dream school" wall; a study buddy, never a warden
+- 📊 **Insights** — daily summary, per-subject time distribution (spot weak subjects), 7-day trend, distraction log with false-positive marking
+- 🎓 **Gaokao-first** — countdown everywhere (today page / floating widget / tray), custom exam countdown (e.g. Zhejiang first-round exam), Zhejiang 7-choose-3 subject onboarding
+- 🪟 **Desktop-native** — dual-mode floating widget (timer / today's plan, translucent, click-through for online classes), tray, taskbar progress, global hotkeys
+- 🔒 **Privacy** — window monitoring records only *process name + timestamp*. No screenshots, no keystrokes, no network upload.
+
+**Download** — grab `小熊蕃茄便携版-0.1.4.exe` from the [`release/`](./release) folder or the Releases page, double-click and go (Windows 10 1809+, x64).
+
+**Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
+
+License: [MIT](./LICENSE) © 2026 Cai Qiyang — free for Gaokao students.

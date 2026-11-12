@@ -1,0 +1,37 @@
+appId: com.pomocub.app
+productName: 小熊蕃茄
+copyright: PomoCub
+
+directories:
+  output: dist
+
+# 生产依赖与构建产物全部入包
+files:
+  - out/**
+  - assets/**
+  - package.json
+  - "!**/*.map"
+
+# 原生模块（koffi）与 wasm 无法从 asar 内加载，显式解包
+asarUnpack:
+  - "**/node_modules/koffi/**"
+  - "**/node_modules/node-sqlite3-wasm/**"
+
+# 便携版所需依赖随包（koffi 为 dependencies）
+includeSubNodeModules: true
+
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: assets/icon-256.png
+
+portable:
+  artifactName: 小熊蕃茄便携版-${version}.exe
+  requestExecutionLevel: user
+
+npmRebuild: false
+
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/

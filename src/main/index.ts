@@ -1,0 +1,270 @@
+/**
+ * 小熊蕃茄 PomoCub —— 主进程入口
+ *
+ * 装配顺序：单实例锁 → 日志 → 数据库 → 设置 → 窗口管理 → 状态机 →
+ *           窗口监测 → 托盘 → 快捷键 → IPC → 启动窗口 → 恢复状态
+ */
+import { app, BrowserWindow } from 'electron'
+import { openDatabase, closeDatabase, localDayKey } from './db'
+import { distractionsRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
+import { createSqliteStore } from './store.sqlite'
+import { PomodoroEngine } from './services/pomodoro.service'
+import { MonitorService } from './services/monitor.service'
+import { TrayService } from './services/tray.service'
+import { HotkeyService } from './services/hotkey.service'
+import { WindowManager } from './windows'
+import { registerIpc } from './ipc'
+import { initLogger, log } from './logger'
+import type { AppSettings, PomodoroSnapshot } from '../shared/types'
+import { daysUntilGaokao } from '../shared/types'
+
+/* ---------- 测试隔离（仅自动化验证使用：POMOCUB_DATA_DIR 指向临时库，绝不触碰用户数据） ---------- */
+const testDataDir = process.env.POMOCUB_DATA_DIR
+if (testDataDir) {
+  app.setPath('userData', testDataDir)
+}
+
+/* ---------- 全局引用（Electron 禁止在模块顶层之后使用 GC 敏感对象） ---------- */
+let settings: AppSettings
+let windows: WindowManager
+let engine: PomodoroEngine
+let monitor: MonitorService
+let tray: TrayService
+let hotkey: HotkeyService
+let tickTimer: ReturnType<typeof setInterval> | null = null
+
+/* ---------- 单实例 ---------- */
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    windows?.showMain()
+  })
+
+  void app.whenReady().then(main)
+}
+
+async function main(): Promise<void> {
+  initLogger(app.getPath('userData'))
+  const db = openDatabase(app.getPath('userData'))
+  ;(globalThis as Record<string, unknown>).__pomocubDb = db
+  settings = settingsRepo.load(db)
+
+  windows = new WindowManager()
+  windows.setSettings(settings)
+  windows.setCloseToTrayHandler(() => {
+    windows.broadcast('bear', { kind: 'info', message: '小熊还在托盘陪着你哦～' })
+  })
+  windows.setFloatMovedHandler((x, y) => {
+    settings.floatPosition = { x, y }
+    settingsRepo.save(getDb(), settings)
+  })
+
+  /* ---------- 番茄状态机 ---------- */
+  const store = createSqliteStore(getDb())
+  engine = new PomodoroEngine(
+    store,
+    () => settings,
+    {
+      onSnapshot: (s) => onSnapshot(s),
+      onStarted: () => {
+        windows.broadcast('bear', { kind: 'cheer', message: '我们开始吧！小熊陪你一起加油～' })
+      },
+      onPaused: () => {
+        windows.broadcast('bear', { kind: 'info', message: '休息一下也没关系，记得回来哦。' })
+      },
+      onResumed: () => {
+        windows.broadcast('bear', { kind: 'cheer', message: '欢迎回来！我们继续。' })
+      },
+      onCompleted: (rec, next) => {
+        windows.broadcast('bear', {
+          kind: 'cheer',
+          message:
+            next === 'idle'
+              ? '完成一个专注！小熊为你鼓掌🎉'
+              : '这个番茄完成得漂亮！去休息一下吧～'
+        })
+        void rec
+      },
+      onAbandoned: () => {
+        windows.broadcast('bear', { kind: 'comfort', message: '没关系，下一个我们再一起努力。' })
+      },
+      onBreakFinished: () => {
+        windows.broadcast('bear', { kind: 'cheer', message: '休息结束，准备好了就继续吧！' })
+      }
+    }
+  )
+  engine.setSubjectResolver((subjectId) => {
+    const s = subjectsRepo.list(getDb()).find((x) => x.id === subjectId)
+    return s ? { name: s.name, color: s.color } : { name: '', color: '' }
+  })
+
+  /* ---------- 窗口监测 ---------- */
+  monitor = new MonitorService({
+    getSettings: () => settings,
+    shouldMonitor: () => {
+      const st = engine.currentState
+      if (st === 'focusing' || st === 'paused') return { active: settings.monitorEnabled, guardMode: engine.currentGuardMode ?? settings.guardMode }
+      if (st === 'break' || st === 'long-break') {
+        // 强拦截休息期可选保持拦截
+        if (settings.breakGuardCover && settings.guardMode === 'strict') {
+          return { active: settings.monitorEnabled, guardMode: 'strict' }
+        }
+      }
+      return { active: false, guardMode: 'gentle' }
+    },
+    onEvent: (e) => {
+      if (e.type === 'wander-start') {
+        windows.broadcast('bear', {
+          kind: 'remind',
+          message: `小熊看到你打开了「${e.info.processName.replace('.exe', '')}」，我们回到任务上吧！`
+        })
+      } else if (e.type === 'forced-start') {
+        windows.showShield(e.info.processName)
+      } else if (e.type === 'forced-end') {
+        setTimeout(() => {
+          if (engine.isFocusing) windows.hideShield()
+        }, 1500)
+      } else if (e.type === 'away-end') {
+        windows.broadcast('bear', {
+          kind: 'away-ask',
+          message: `刚才离开了一小会儿（${Math.round(e.durationSec / 60)} 分钟），去休息了吗？`
+        })
+      }
+    },
+    recordDistraction: (kind, info, startedAt) => {
+      return distractionsRepo.insert(getDb(), {
+        pomodoroId: engine.currentRecordId,
+        processName: info?.processName ?? '(离开)',
+        windowTitle: info?.windowTitle ?? '',
+        dayKey: localDayKey(),
+        startedAt,
+        endedAt: null,
+        durationSec: 0,
+        kind,
+        isFalsePositive: false
+      })
+    },
+    closeDistraction: (id, endedAt, durationSec) => {
+      distractionsRepo.close(getDb(), id, endedAt, durationSec)
+    }
+  })
+
+  /* ---------- 托盘 / 快捷键 ---------- */
+  tray = new TrayService({
+    showMain: () => windows.showMain(),
+    toggleFloat: (show) => {
+      settings.floatEnabled = show
+      settingsRepo.save(getDb(), settings)
+      tray.setFloatVisible(show)
+      if (show) windows.showFloat()
+      else windows.hideFloat()
+    },
+    startOrPause: () => toggleStartPause(),
+    openQuickAdd: () => windows.quickAdd('task'),
+    quit: () => quitApp()
+  })
+  tray.init(settings.gaokaoDate)
+  tray.setFloatVisible(settings.floatEnabled)
+
+  hotkey = new HotkeyService({
+    onToggle: () => toggleStartPause(),
+    onQuickAdd: () => windows.quickAdd('task'),
+    onQuickNote: () => windows.quickAdd('note'),
+    onShowMain: () => windows.showMain()
+  })
+  hotkey.registerAll()
+
+  /* ---------- IPC ---------- */
+  registerIpc({
+    db: getDb(),
+    engine,
+    monitor,
+    windows,
+    getSettings: () => settings,
+    saveSettings: (patch) => {
+      settings = { ...settings, ...patch }
+      settingsRepo.save(getDb(), settings)
+      return settings
+    },
+    onSettingsChanged: (s) => {
+      windows.setSettings(s)
+      tray.setGaokaoDate(s.gaokaoDate)
+      windows.broadcast('settings-changed', s)
+    }
+  })
+
+  /* ---------- 启动窗口 ---------- */
+  windows.mainWindow()
+  if (settings.floatEnabled) windows.floatWindow()
+  if (settings.autoLaunch) {
+    app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
+  }
+  if (!process.argv.includes('--hidden')) windows.showMain()
+
+  /* ---------- 恢复 + 驱动 ---------- */
+  engine.restore()
+  monitor.start(1000)
+  tickTimer = setInterval(() => engine.tick(), 1000)
+
+  log.info('小熊蕃茄已就绪')
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().filter((w) => !w.isVisible()).length >= 0) {
+      windows.showMain()
+    }
+  })
+}
+
+/* ---------- 快捷键：开始/暂停/继续/跳过 ---------- */
+function toggleStartPause(): void {
+  const st = engine.currentState
+  if (st === 'focusing') {
+    const ok = engine.pause()
+    if (!ok) windows.broadcast('bear', { kind: 'remind', message: '严格模式不能暂停，坚持就是胜利！' })
+  } else if (st === 'paused') {
+    engine.resume()
+  } else if (st === 'break' || st === 'long-break') {
+    engine.skipBreak()
+  } else {
+    // idle：以上次模式快速开始
+    void engine.start({ mode: 'pomodoro', discipline: settings.discipline, guardMode: settings.guardMode })
+  }
+}
+
+/* ---------- 快照广播 ---------- */
+function onSnapshot(s: PomodoroSnapshot): void {
+  windows.broadcast('snapshot', s)
+  tray.onSnapshot(s)
+  if (s.state === 'focusing' && s.mode !== 'stopwatch' && s.totalSeconds > 0) {
+    windows.setTaskbarProgress(s.remainSeconds, s.totalSeconds)
+  } else {
+    windows.clearTaskbarProgress()
+  }
+}
+
+function getDb() {
+  return (globalThis as Record<string, unknown>).__pomocubDb as ReturnType<typeof openDatabase>
+}
+
+/* ---------- 退出 ---------- */
+function quitApp(): void {
+  if (tickTimer) clearInterval(tickTimer)
+  monitor?.stop()
+  hotkey?.unregisterAll()
+  tray?.destroy()
+  engine?.abandon('应用退出') // 进行中记录如实关闭
+  windows?.destroyAll()
+  closeDatabase()
+  app.quit()
+}
+
+app.on('before-quit', (e) => {
+  e.preventDefault()
+  quitApp()
+})
+
+app.on('window-all-closed', () => {
+  // 托盘常驻，不退出
+})

@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# 构建产物（发布用的便携版 exe 放在 release/ 目录，不受此规则影响）
+out/
+dist/
+
+# 运行数据与日志（绝不提交用户数据）
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.lock
+
+# 测试脚本产生的临时文件
+t1.db*
+t2.db*
+test-settings.db*
+
+# TypeScript 增量
+*.tsbuildinfo
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db

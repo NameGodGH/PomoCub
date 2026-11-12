@@ -1,0 +1,99 @@
+/**
+ * 小熊蕃茄 —— 渲染层 IPC 封装
+ */
+import type {
+  AppSettings,
+  DistractionRecord,
+  PomodoroRecord,
+  PomodoroSnapshot,
+  QuickNoteRecord,
+  Subject,
+  Task,
+  TodaySummary
+} from '../../shared/types'
+import type { ForegroundInfo, StartPayload } from '../../shared/types'
+
+export const api = {
+  /* 设置 */
+  getSettings: () => window.pc.invoke<AppSettings>('pc:settings:get'),
+  patchSettings: (patch: Partial<AppSettings>) =>
+    window.pc.invoke<AppSettings>('pc:settings:patch', patch),
+
+  /* 科目 */
+  listSubjects: () => window.pc.invoke<Subject[]>('pc:subjects:list'),
+  createSubject: (name: string, color: string) =>
+    window.pc.invoke<Subject>('pc:subjects:create', { name, color }),
+  removeSubject: (id: number) => window.pc.invoke<void>('pc:subjects:remove', id),
+
+  /* 任务 */
+  listTasks: () => window.pc.invoke<Task[]>('pc:tasks:list'),
+  listToday: () => window.pc.invoke<Task[]>('pc:tasks:today'),
+  createTask: (t: Partial<Task> & { title: string }) =>
+    window.pc.invoke<Task>('pc:tasks:create', t),
+  updateTask: (id: number, patch: Partial<Task>) =>
+    window.pc.invoke<Task | undefined>('pc:tasks:update', { id, patch }),
+  completeTask: (id: number) => window.pc.invoke<Task | undefined>('pc:tasks:complete', id),
+  reopenTask: (id: number) => window.pc.invoke<void>('pc:tasks:reopen', id),
+  removeTask: (id: number) => window.pc.invoke<void>('pc:tasks:remove', id),
+  postponeToday: () => window.pc.invoke<void>('pc:tasks:postpone-today'),
+  addToToday: (id: number) => window.pc.invoke<void>('pc:tasks:add-to-today', id),
+
+  /* 番茄 */
+  snapshot: () => window.pc.invoke<PomodoroSnapshot>('pc:pomodoro:snapshot'),
+  start: (p: StartPayload) => window.pc.invoke<PomodoroSnapshot>('pc:pomodoro:start', p),
+  pause: () => window.pc.invoke<boolean>('pc:pomodoro:pause'),
+  resume: () => window.pc.invoke<boolean>('pc:pomodoro:resume'),
+  abandon: (reason: string) => window.pc.invoke<PomodoroSnapshot>('pc:pomodoro:abandon', { reason }),
+  skipBreak: () => window.pc.invoke<PomodoroSnapshot>('pc:pomodoro:skip-break'),
+  switchTask: (taskId: number) => window.pc.invoke<boolean>('pc:pomodoro:switch-task', taskId),
+
+  /* 速记 / 快速添加 */
+  quickAdd: (mode: 'task' | 'note', text: string) =>
+    window.pc.invoke<{ ok: boolean }>('pc:quickadd:submit', { mode, text }),
+  notesByPomodoro: (id: number) =>
+    window.pc.invoke<QuickNoteRecord[]>('pc:notes:by-pomodoro', id),
+
+  /* 分心 */
+  distractionsToday: () => window.pc.invoke<DistractionRecord[]>('pc:distractions:today'),
+  distractionsByPomodoro: (id: number) =>
+    window.pc.invoke<DistractionRecord[]>('pc:distractions:by-pomodoro', id),
+  markFalsePositive: (id: number, flag: boolean) =>
+    window.pc.invoke<void>('pc:distractions:mark-fp', { id, flag }),
+  foregroundNow: () => window.pc.invoke<ForegroundInfo | null>('pc:monitor:foreground'),
+
+  /* 名单 */
+  editList: (list: 'blacklist' | 'whitelist' | 'neutral', add?: string, remove?: string) =>
+    window.pc.invoke<AppSettings>('pc:list:edit', { list, add, remove }),
+
+  /* 统计 */
+  statsToday: () =>
+    window.pc.invoke<{ summary: TodaySummary; intercepted: number; records: PomodoroRecord[] }>(
+      'pc:stats:today'
+    ),
+  statsSubject: () =>
+    window.pc.invoke<{
+      distribution: Array<{ subjectId: number | null; seconds: number; count: number }>
+      subjects: Subject[]
+    }>('pc:stats:subject'),
+  statsTrend: (days = 7) =>
+    window.pc.invoke<{
+      trend: Array<{ dayKey: string; seconds: number; count: number; abandoned: number }>
+    }>('pc:stats:trend', days),
+  statsPersonal: () =>
+    window.pc.invoke<{ longestFocusSec: number; maxPomodorosInDay: number }>('pc:stats:personal'),
+
+  /* 补记 */
+  addManual: (taskId: number | null, subjectId: number | null, minutes: number, startedAt: string) =>
+    window.pc.invoke<number>('pc:manual:add', { taskId, subjectId, minutes, startedAt }),
+
+  /* 系统 */
+  getVersion: () => window.pc.invoke<string>('pc:app:version'),
+  backupExport: () => window.pc.invoke<{ ok: boolean; path?: string }>('pc:backup:export'),
+  floatPosition: (x: number, y: number) => window.pc.invoke<void>('pc:float:position', { x, y }),
+  shieldBack: () => window.pc.invoke<void>('pc:shield:back'),
+  showMain: () => window.pc.invoke<void>('pc:window:show-main')
+}
+
+export function onPcEvent(callback: (e: { type: string; data?: unknown }) => void): void {
+  window.pc.onEvent(callback)
+}

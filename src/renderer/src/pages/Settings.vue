@@ -1,0 +1,381 @@
+<template>
+  <div class="page settings">
+    <transition name="fade">
+      <div v-if="savedVisible" class="save-tip">✓ 已自动保存</div>
+    </transition>
+    <!-- 计时 -->
+    <section class="card">
+      <h3>⏱ 计时</h3>
+      <div class="rows">
+        <label>专注 <input type="number" min="5" max="180" v-model.number="f.focusMinutes" @change="save" /> 分钟</label>
+        <label>短休息 <input type="number" min="1" max="30" v-model.number="f.shortBreakMinutes" @change="save" /> 分钟</label>
+        <label>长休息 <input type="number" min="10" max="60" v-model.number="f.longBreakMinutes" @change="save" /> 分钟</label>
+        <label>每 <input type="number" min="2" max="8" v-model.number="f.cyclesBeforeLongBreak" @change="save" /> 个番茄后长休</label>
+        <label>自律模式
+          <select v-model="f.discipline" @change="save">
+            <option value="lenient">宽容（可暂停）</option>
+            <option value="strict">严格（不可暂停）</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" v-model="f.autoStartNext" @change="save" />休息结束自动开始下一个番茄</label>
+        <label class="chk"><input type="checkbox" v-model="f.soundEnabled" @change="save" />番茄铃声</label>
+      </div>
+    </section>
+
+    <!-- 防分心 -->
+    <section class="card">
+      <h3>🛡️ 防分心</h3>
+      <div class="rows">
+        <label>默认档位
+          <select v-model="f.guardMode" @change="save">
+            <option value="gentle">🧸 温和（提醒 + 记录）</option>
+            <option value="strict">🛡️ 学霸强拦截（仅白名单可用）</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" v-model="f.monitorEnabled" @change="save" />启用窗口监测（关闭则完全不记录）</label>
+        <label class="chk"><input type="checkbox" v-model="f.breakGuardCover" @change="save" />强拦截模式下，休息期也保持拦截</label>
+      </div>
+
+      <div class="lists">
+        <div class="proc-list" v-for="L in listDefs" :key="L.key">
+          <div class="pl-head">
+            <b>{{ L.title }}</b>
+            <div class="pl-add">
+              <input v-model="L.draft" placeholder="进程名 如 wegame.exe" @keydown.enter="add(L.key, L.draft); L.draft = ''" />
+              <button class="btn small" @click="add(L.key, L.draft); L.draft = ''">+</button>
+            </div>
+          </div>
+          <div class="pl-items">
+            <span v-for="p in f[L.key]" :key="p" class="tag proc">
+              {{ p }}
+              <i @click="remove(L.key, p)">×</i>
+            </span>
+            <span v-if="f[L.key].length === 0" class="hint">（空）</span>
+          </div>
+          <p class="hint">{{ L.tip }}</p>
+        </div>
+      </div>
+
+      <div class="fg-test">
+        <button class="btn small" @click="testForeground">🔍 检测当前前台软件</button>
+        <span v-if="fg" class="tag">{{ fg.processName }}（{{ fg.windowTitle.slice(0, 40) }}）</span>
+      </div>
+
+      <div class="decl">
+        <b>🤝 拦截能力声明</b>
+        <p>Windows 无法被真正「锁死」：任务管理器、虚拟桌面等系统手段始终存在。小熊采用「挡屏提醒 + 冷静确认 + 如实记录」帮助自律，不做虚假承诺。<b>所有窗口监测仅记录进程名与时间，不截屏、不记录输入、不联网上传。</b></p>
+      </div>
+    </section>
+
+    <!-- 高考 -->
+    <section class="card">
+      <h3>🎓 高考</h3>
+      <div class="rows">
+        <label>高考日期 <input type="date" v-model="f.gaokaoDate" @change="save" /></label>
+        <label>目标大学 <input v-model="f.dreamSchool" placeholder="选填" @change="save" /></label>
+        <label>自定义考试名 <input v-model="f.extraExamName" placeholder="如：浙江首考" @change="save" /></label>
+        <label>考试日期 <input type="date" v-model="f.extraExamDate" @change="save" /></label>
+        <p class="hint" v-if="f.extraExamName || f.extraExamDate">填好后，今日页会在高考倒计时旁边再显示一块「距离该考试还有 N 天」。</p>
+      </div>
+    </section>
+
+    <!-- 关于 -->
+    <section class="card about">
+      <h3>🐻 关于小熊蕃茄</h3>
+      <div class="about-rows">
+        <p><b>小熊蕃茄 PomoCub</b> · v{{ pcVersion }}</p>
+        <p>作者：蔡骐阳</p>
+        <p>授权：🎓 高考生免费试用</p>
+        <p class="hint">陪伴每一颗在电脑前专心向学的心。所有数据仅保存在本机。</p>
+      </div>
+    </section>
+
+    <!-- 悬浮窗 -->
+    <section class="card">
+      <h3>🪟 悬浮窗</h3>
+      <div class="rows">
+        <label class="chk"><input type="checkbox" v-model="f.floatEnabled" @change="save" />显示悬浮窗（计时/计划双模式）</label>
+        <label>透明度 {{ Math.round(f.floatOpacity * 100) }}%
+          <input type="range" min="0.3" max="1" step="0.05" v-model.number="f.floatOpacity" @change="save" />
+        </label>
+        <label class="chk">
+          <input type="checkbox" v-model="f.floatClickThrough" @change="save" />
+          点击穿透（网课时计划条不挡课件；开启后在托盘菜单恢复操作）
+        </label>
+      </div>
+    </section>
+
+    <!-- 外观与系统 -->
+    <section class="card">
+      <h3>🎨 外观与系统</h3>
+      <div class="rows">
+        <label>主题
+          <select v-model="f.theme" @change="save">
+            <option value="auto">跟随系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色（夜学护眼）</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" v-model="f.autoLaunch" @change="save" />开机自动启动（驻留托盘）</label>
+      </div>
+      <div class="sys-actions">
+        <button class="btn" @click="rerunOnboarding">🧭 重新运行向导（改选科/名单/档位）</button>
+        <button class="btn" @click="exportBackup">📦 导出数据备份</button>
+      </div>
+      <p class="hint">
+        数据保存在本机：C:\Users\&#8203;<你>\AppData\Roaming\pomocub\data（便携版与安装版共用）。日志在 logs 目录，可手动查看。
+        快捷键（MVP 固定）：Alt+Shift+S 开始/暂停 · Q 快速添加 · N 速记 · M 呼出主界面。
+      </p>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useAppStore } from '../stores/app'
+import { api } from '../api'
+import type { AppSettings, ForegroundInfo } from '../../../shared/types'
+
+const store = useAppStore()
+const fg = ref<ForegroundInfo | null>(null)
+const pcVersion = ref('')
+const savedTip = ref(0)
+const savedVisible = ref(false)
+let tipTimer: ReturnType<typeof setTimeout> | null = null
+
+const f = reactive<AppSettings>({ ...store.settings })
+
+// 主进程设置变化 → 回写本地表单
+watch(
+  () => store.settings,
+  (s) => Object.assign(f, s),
+  { deep: false }
+)
+
+// 任意修改 → 防抖自动保存（不再依赖 @change，数字框/滑块不失焦也会保存）
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  f,
+  () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(async () => {
+      // 与当前生效设置一致则跳过（回写触发，避免循环）
+      if (JSON.stringify(toRawClone(f)) === JSON.stringify(store.settings)) return
+      await store.patchSettings(toRawClone(f))
+      savedTip.value = Date.now()
+      savedVisible.value = true
+      if (tipTimer) clearTimeout(tipTimer)
+      tipTimer = setTimeout(() => (savedVisible.value = false), 2000)
+    }, 400)
+  },
+  { deep: true }
+)
+
+function toRawClone(o: AppSettings): AppSettings {
+  return JSON.parse(JSON.stringify(o)) as AppSettings
+}
+
+const listDefs = reactive([
+  {
+    key: 'blacklist' as const,
+    title: '⛔ 黑名单（拦）',
+    tip: '温和模式切到这些软件会提醒并记录；强拦截模式全屏遮挡。',
+    draft: ''
+  },
+  {
+    key: 'whitelist' as const,
+    title: '✅ 白名单（放行）',
+    tip: '强拦截模式下仅这些软件 + 系统中性进程可用。',
+    draft: ''
+  },
+  {
+    key: 'neutral' as const,
+    title: '➖ 中性（不监测）',
+    tip: '任务栏、输入法、浏览器等。浏览器建议保留中性或移入黑名单。',
+    draft: ''
+  }
+])
+
+async function save(): Promise<void> {
+  await store.patchSettings({ ...f })
+}
+
+async function add(list: 'blacklist' | 'whitelist' | 'neutral', name: string): Promise<void> {
+  const v = name.trim().toLowerCase()
+  if (!v) return
+  await api.editList(list, v)
+  await syncList()
+}
+
+async function remove(list: 'blacklist' | 'whitelist' | 'neutral', name: string): Promise<void> {
+  await api.editList(list, undefined, name)
+  await syncList()
+}
+
+async function syncList(): Promise<void> {
+  const s = await api.getSettings()
+  f.blacklist = s.blacklist
+  f.whitelist = s.whitelist
+  f.neutral = s.neutral
+}
+
+async function testForeground(): Promise<void> {
+  fg.value = await api.foregroundNow()
+}
+
+async function exportBackup(): Promise<void> {
+  const r = await api.backupExport()
+  if (r.ok) store.say('cheer', `备份已导出到 ${r.path}`)
+}
+
+async function rerunOnboarding(): Promise<void> {
+  await store.patchSettings({ onboardingDone: false })
+}
+
+onMounted(async () => {
+  pcVersion.value = await api.getVersion()
+})
+</script>
+
+<style scoped>
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 860px;
+  position: relative;
+}
+
+.save-tip {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  z-index: 200;
+}
+
+section h3 {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+
+.rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 26px;
+}
+
+.rows label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rows input[type='number'] {
+  width: 64px;
+  text-align: center;
+}
+
+.rows input[type='range'] {
+  width: 140px;
+  accent-color: var(--primary);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.chk input {
+  accent-color: var(--primary);
+}
+
+.about .about-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.about .about-rows p b {
+  color: var(--primary);
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.pl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.pl-add {
+  display: flex;
+  gap: 4px;
+}
+
+.pl-add input {
+  width: 128px;
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.pl-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 30px;
+  margin-bottom: 6px;
+}
+
+.proc i {
+  font-style: normal;
+  margin-left: 4px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.7;
+}
+
+.fg-test {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.decl {
+  margin-top: 14px;
+  font-size: 12px;
+  background: var(--card-2);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  line-height: 1.7;
+}
+
+.decl b {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.sys-actions {
+  margin: 12px 0 8px;
+}
+</style>

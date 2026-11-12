@@ -1,0 +1,269 @@
+/**
+ * 小熊蕃茄 —— IPC 通道注册（invoke 模式，contextBridge 白名单）
+ */
+import { ipcMain, dialog, app } from 'electron'
+import { copyFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { DB } from './db'
+import { get } from './db'
+import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
+import type { PomodoroEngine } from './services/pomodoro.service'
+import type { MonitorService } from './services/monitor.service'
+import type { WindowManager } from './windows'
+import type { AppSettings, StartPayload } from '../shared/types'
+import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
+import { log } from './logger'
+
+export interface IpcContext {
+  db: DB
+  engine: PomodoroEngine
+  monitor: MonitorService
+  windows: WindowManager
+  getSettings: () => AppSettings
+  saveSettings: (patch: Partial<AppSettings>) => AppSettings
+  onSettingsChanged: (s: AppSettings) => void
+}
+
+export type { StartPayload }
+
+export function registerIpc(ctx: IpcContext): void {
+  const { db, engine, monitor, windows } = ctx
+
+  /* ---------- 设置 ---------- */
+  ipcMain.handle('pc:settings:get', () => ctx.getSettings())
+
+  ipcMain.handle('pc:settings:patch', (_e, patch: Partial<AppSettings>) => {
+    const before = ctx.getSettings()
+    const next = ctx.saveSettings(patch)
+    ctx.onSettingsChanged(next)
+    // 开机自启即时生效
+    if (patch.autoLaunch !== undefined && patch.autoLaunch !== before.autoLaunch) {
+      app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
+    }
+    if (patch.floatClickThrough !== undefined) windows.setFloatClickThrough(patch.floatClickThrough)
+    if (patch.floatEnabled === false) windows.hideFloat()
+    if (patch.floatEnabled === true) windows.showFloat()
+    return next
+  })
+
+  /* ---------- 科目 ---------- */
+  ipcMain.handle('pc:subjects:list', () => subjectsRepo.list(db))
+  ipcMain.handle('pc:subjects:create', (_e, p: { name: string; color: string }) =>
+    subjectsRepo.create(db, p.name, p.color, subjectsRepo.list(db).length)
+  )
+  ipcMain.handle('pc:subjects:rename', (_e, p: { id: number; name: string; color?: string }) =>
+    subjectsRepo.rename(db, p.id, p.name, p.color)
+  )
+  ipcMain.handle('pc:subjects:remove', (_e, id: number) => subjectsRepo.remove(db, id))
+
+  /* ---------- 任务 ---------- */
+  ipcMain.handle('pc:tasks:list', () => tasksRepo.listAll(db))
+  ipcMain.handle('pc:tasks:today', () => tasksRepo.listToday(db))
+  ipcMain.handle('pc:tasks:create', (_e, t: { title: string } & Record<string, unknown>) => {
+    try {
+      const task = tasksRepo.create(db, t as never)
+      windows.broadcast('tasks-changed')
+      return task
+    } catch (err) {
+      log.error('创建任务失败', err)
+      return null
+    }
+  })
+  ipcMain.handle('pc:tasks:update', (_e, p: { id: number; patch: Record<string, unknown> }) => {
+    tasksRepo.update(db, p.id, p.patch as never)
+    windows.broadcast('tasks-changed')
+    return tasksRepo.byId(db, p.id)
+  })
+  ipcMain.handle('pc:tasks:complete', (_e, id: number) => {
+    const t = tasksRepo.complete(db, id)
+    windows.broadcast('tasks-changed')
+    return t
+  })
+  ipcMain.handle('pc:tasks:reopen', (_e, id: number) => {
+    tasksRepo.reopen(db, id)
+    windows.broadcast('tasks-changed')
+  })
+  ipcMain.handle('pc:tasks:remove', (_e, id: number) => {
+    tasksRepo.remove(db, id)
+    windows.broadcast('tasks-changed')
+  })
+  ipcMain.handle('pc:tasks:postpone-today', () => {
+    tasksRepo.postponeToday(db)
+    windows.broadcast('tasks-changed')
+  })
+  ipcMain.handle('pc:tasks:add-to-today', (_e, id: number) => {
+    tasksRepo.addToToday(db, id)
+    windows.broadcast('tasks-changed')
+  })
+
+  /* ---------- 番茄计时 ---------- */
+  ipcMain.handle('pc:pomodoro:snapshot', () => engine.snapshot())
+
+  ipcMain.handle('pc:pomodoro:start', (_e, p: StartPayload) => {
+    const settings = ctx.getSettings()
+    let guardMode = p.guardMode ?? settings.guardMode
+    // 任务级拦截策略：follow 跟随全局，否则强制
+    let subjectExtras: string[] = []
+    if (p.taskId) {
+      const task = tasksRepo.byId(db, p.taskId)
+      if (task) {
+        if (task.intercept === 'gentle') guardMode = 'gentle'
+        else if (task.intercept === 'strict') guardMode = 'strict'
+        if (task.subjectId) {
+          const subj = subjectsRepo.list(db).find((s) => s.id === task.subjectId)
+          if (subj) subjectExtras = settings.subjectWhitelistMap[subj.name] ?? []
+        }
+      }
+    }
+    monitor.setSubjectExtras(p.taskId ?? null, subjectExtras)
+    engine.start({
+      mode: p.mode,
+      taskId: p.taskId ?? null,
+      plannedMinutes: p.plannedMinutes,
+      discipline: p.discipline,
+      guardMode
+    })
+    windows.clearTaskbarProgress()
+    return engine.snapshot()
+  })
+
+  ipcMain.handle('pc:pomodoro:pause', () => {
+    const ok = engine.pause()
+    if (!ok) windows.broadcast('bear', { kind: 'remind', message: '严格模式下不能暂停哦，我们坚持一下！' })
+    return ok
+  })
+  ipcMain.handle('pc:pomodoro:resume', () => engine.resume())
+  ipcMain.handle('pc:pomodoro:abandon', (_e, p: { reason?: string }) => {
+    engine.abandon(p?.reason ?? '')
+    monitor.setSubjectExtras(null, [])
+    return engine.snapshot()
+  })
+  ipcMain.handle('pc:pomodoro:skip-break', () => {
+    engine.skipBreak()
+    return engine.snapshot()
+  })
+  ipcMain.handle('pc:pomodoro:switch-task', (_e, taskId: number) => engine.switchTask(taskId))
+
+  /* ---------- 速记 ---------- */
+  ipcMain.handle('pc:notes:add', (_e, content: string) => {
+    const id = notesRepo.add(db, engine.currentRecordId, content)
+    windows.broadcast('note-added', { content })
+    return id
+  })
+  ipcMain.handle('pc:notes:by-pomodoro', (_e, pomodoroId: number) => notesRepo.listByPomodoro(db, pomodoroId))
+
+  /* ---------- 快速捕捉 ---------- */
+  ipcMain.handle('pc:quickadd:submit', (_e, p: { mode: 'task' | 'note'; text: string }) => {
+    const text = (p.text ?? '').trim()
+    if (!text) return { ok: false }
+    if (p.mode === 'note') {
+      notesRepo.add(db, engine.currentRecordId, text)
+      windows.broadcast('note-added', { content: text })
+    } else {
+      tasksRepo.create(db, { title: text, isToday: true, todayDate: undefined })
+      windows.broadcast('tasks-changed')
+    }
+    return { ok: true }
+  })
+
+  /* ---------- 分心与误报 ---------- */
+  ipcMain.handle('pc:distractions:today', () => distractionsRepo.listByDay(db, new Date().toISOString().slice(0, 10)))
+  ipcMain.handle('pc:distractions:by-pomodoro', (_e, id: number) => distractionsRepo.listByPomodoro(db, id))
+  ipcMain.handle('pc:distractions:mark-fp', (_e, p: { id: number; flag: boolean }) => {
+    distractionsRepo.markFalsePositive(db, p.id, p.flag)
+  })
+  ipcMain.handle('pc:monitor:foreground', () => monitor.getForegroundNow())
+
+  /* ---------- 名单管理 ---------- */
+  ipcMain.handle('pc:list:edit', (_e, p: { list: 'blacklist' | 'whitelist' | 'neutral'; add?: string; remove?: string }) => {
+    const s = ctx.getSettings()
+    const cur = [...s[p.list]]
+    const norm = (v: string) => v.trim().toLowerCase()
+    if (p.add) {
+      const v = norm(p.add)
+      if (v && !cur.includes(v)) cur.push(v)
+    }
+    if (p.remove) {
+      const v = norm(p.remove)
+      const i = cur.indexOf(v)
+      if (i >= 0) cur.splice(i, 1)
+    }
+    const next = ctx.saveSettings({ [p.list]: cur } as Partial<AppSettings>)
+    ctx.onSettingsChanged(next)
+    return next
+  })
+
+  /* ---------- 统计 ---------- */
+  ipcMain.handle('pc:stats:today', () => {
+    const day = new Date()
+    const dayKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    const pomos = pomodorosRepo.listByDay(db, dayKey)
+    const dists = distractionsRepo.listByDay(db, dayKey)
+    const todayTasks = tasksRepo.listToday(db)
+    return {
+      summary: summarizeDay(pomos, dists, todayTasks),
+      intercepted: distractionsRepo.interceptedToday(db, dayKey),
+      records: pomos
+    }
+  })
+
+  ipcMain.handle('pc:stats:subject', () => {
+    const pomos = pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')
+    return { distribution: subjectDistribution(pomos), subjects: subjectsRepo.list(db) }
+  })
+
+  ipcMain.handle('pc:stats:trend', (_e, days = 7) => {
+    const keys: string[] = []
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date()
+      d.setDate(d.getDate() - i)
+      keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+    }
+    const pomos = pomodorosRepo.listRange(db, keys[0], keys[keys.length - 1])
+    return { trend: dailyTrend(pomos, days, keys) }
+  })
+
+  ipcMain.handle('pc:stats:records', (_e, limit = 50) => pomodorosRepo.listRecent(db, limit))
+  ipcMain.handle('pc:stats:personal', () => pomodorosRepo.records(db))
+
+  /* ---------- 补记 ---------- */
+  ipcMain.handle('pc:manual:add', (_e, p: { taskId: number | null; subjectId: number | null; minutes: number; startedAt: string }) => {
+    const id = pomodorosRepo.addManual(db, p.taskId, p.subjectId, p.minutes, new Date(p.startedAt))
+    return id
+  })
+
+  /* ---------- 备份 ---------- */
+  ipcMain.handle('pc:backup:export', async () => {
+    const r = await dialog.showSaveDialog(windows.mainWindow(), {
+      title: '导出备份',
+      defaultPath: `pomocub-backup-${Date.now()}.db`,
+      filters: [{ name: '数据库文件', extensions: ['db'] }]
+    })
+    if (r.canceled || !r.filePath) return { ok: false }
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
+    copyFileSync(join(app.getPath('userData'), 'data', 'pomocub.db'), r.filePath)
+    return { ok: true, path: r.filePath }
+  })
+
+  /* ---------- 悬浮窗 ---------- */
+  ipcMain.handle('pc:float:position', (_e, pos: { x: number; y: number }) => {
+    ctx.saveSettings({ floatPosition: pos })
+  })
+  ipcMain.handle('pc:float:toggle', (_e, show: boolean) => {
+    if (show) windows.showFloat()
+    else windows.hideFloat()
+  })
+
+  /* ---------- 遮挡层 ---------- */
+  ipcMain.handle('pc:shield:back', () => {
+    windows.hideShield()
+  })
+
+  /* ---------- 窗口 ---------- */
+  ipcMain.handle('pc:window:show-main', () => windows.showMain())
+  ipcMain.handle('pc:app:version', () => app.getVersion())
+
+  log.info('IPC 注册完成')
+}
+
+export { get }

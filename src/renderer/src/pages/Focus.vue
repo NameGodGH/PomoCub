@@ -1,0 +1,568 @@
+<template>
+  <div class="page focus">
+    <!-- ========== 休息引导 ========== -->
+    <div v-if="store.inBreak" class="break-view">
+      <div class="card break-card">
+        <BearAvatar mood="rest" :size="120" />
+        <h2>{{ snapshot?.state === 'long-break' ? '长休息 ☕' : '休息一下 🌿' }}</h2>
+        <div class="break-clock">{{ clock(snapshot?.remainSeconds ?? 0) }}</div>
+        <div class="break-tips">
+          <div class="bt">👀 <b>20-20-20</b><span>看 6 米外 20 秒，护眼</span></div>
+          <div class="bt">💧 <b>喝口水</b><span>起来走两步更好</span></div>
+          <div class="bt">🧘 <b>拉伸</b><span>肩颈手腕转一转</span></div>
+        </div>
+        <button class="btn" @click="skip">跳过休息</button>
+      </div>
+    </div>
+
+    <!-- ========== 专注中 ========== -->
+    <div v-else-if="store.isFocusing" class="focus-view">
+      <div class="mode-chip">{{ modeLabel }} · {{ guardLabel }}{{ snapshot?.discipline === 'strict' ? ' · 严格' : '' }}</div>
+      <div class="big-clock" :class="{ paused: snapshot?.state === 'paused' }">
+        {{ clock(snapshot?.remainSeconds ?? 0) }}
+      </div>
+      <div class="focus-task">
+        <span class="dot" :style="{ background: snapshot?.subjectColor || 'var(--primary)' }"></span>
+        {{ snapshot?.taskTitle || '自由专注' }}
+        <span class="cycle" v-if="snapshot?.mode === 'pomodoro'">第 {{ snapshot?.cycleIndex }} 个番茄</span>
+      </div>
+
+      <div class="focus-actions">
+        <button
+          v-if="snapshot?.discipline !== 'strict' && snapshot?.state === 'focusing'"
+          class="btn"
+          @click="pause"
+        >
+          ⏸ 暂停
+        </button>
+        <button v-if="snapshot?.state === 'paused'" class="btn primary" @click="resume">▶️ 继续</button>
+        <button class="btn danger" @click="showAbandon = true">🚪 放弃</button>
+        <select v-if="store.todayTasks.length" class="switch" @change="onSwitch" title="换绑任务">
+          <option :value="-1" disabled selected>🔄 换任务…</option>
+          <option v-for="t in store.todayTasks.filter((x) => x.status === 'active' && x.id !== snapshot?.taskId)" :key="t.id" :value="t.id">
+            {{ t.title }}
+          </option>
+        </select>
+      </div>
+      <div class="hint" v-if="snapshot?.discipline === 'strict'">严格模式：专注中不可暂停，坚持住！</div>
+    </div>
+
+    <!-- ========== 空闲：配置 + 确认卡 ========== -->
+    <div v-else class="idle-view">
+      <div class="card setup">
+        <div class="modes">
+          <button v-for="m in modes" :key="m.key" class="mode" :class="{ sel: mode === m.key }" @click="mode = m.key">
+            <span class="mode-icon">{{ m.icon }}</span>
+            <b>{{ m.label }}</b>
+            <small>{{ m.tip }}</small>
+          </button>
+        </div>
+
+        <div class="form">
+          <label>绑定任务
+            <select v-model="taskId">
+              <option :value="null">不绑定（自由专注）</option>
+              <option v-for="t in store.todayTasks.filter((x) => x.status === 'active')" :key="t.id" :value="t.id">
+                {{ t.title }}{{ taskIntercept(t) }}
+              </option>
+            </select>
+          </label>
+
+          <template v-if="mode !== 'stopwatch'">
+            <label>专注时长 <b>{{ minutes }} 分钟</b>
+              <input type="range" min="5" max="120" step="5" v-model.number="minutes" />
+            </label>
+            <div class="quick-mins">
+              <button v-for="m in [15, 25, 40, 50]" :key="m" class="btn small" :class="{ primary: minutes === m }" @click="minutes = m">
+                {{ m }} 分钟
+              </button>
+            </div>
+          </template>
+
+          <label>自律模式
+            <select v-model="discipline">
+              <option value="lenient">宽容（可暂停，暂停会计入统计）</option>
+              <option value="strict">严格（专注中不可暂停）</option>
+            </select>
+          </label>
+        </div>
+
+        <button class="btn primary big" @click="showConfirm = true">🚀 开始专注</button>
+        <p class="hint">快捷键：Alt+Shift+S 开始 / 暂停 · Alt+Shift+N 专注速记</p>
+      </div>
+    </div>
+
+    <!-- 开始前确认卡（仪式感） -->
+    <div v-if="showConfirm" class="mask" @click.self="showConfirm = false">
+      <div class="card confirm">
+        <BearAvatar mood="focus" :size="76" />
+        <div class="cf-rows">
+          <div class="cf"><span>🎯 任务</span><b>{{ taskTitle || '自由专注' }}</b></div>
+          <div class="cf"><span>🛡️ 档位</span><b>{{ guardLabel }}</b></div>
+          <div class="cf"><span>⏱ 时长</span><b>{{ mode === 'stopwatch' ? '正计时（不限时）' : minutes + ' 分钟' }}</b></div>
+        </div>
+        <p class="cf-say">「准备好了吗？我们一起搞定{{ mode === 'stopwatch' ? '这段时间' : `这 ${minutes} 分钟` }}！<br />浏览器里的娱乐标签，先和它说再见啦～」</p>
+        <div class="cf-foot">
+          <button class="btn" @click="showConfirm = false">再想想</button>
+          <button class="btn primary" @click="confirmStart">开始专注 🚀</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 放弃确认（温和/强拦截） -->
+    <div v-if="showAbandon" class="mask" @click.self="showAbandon = false; holdDone = false">
+      <div class="card abandon">
+        <h3>确定要放弃这个番茄吗？</h3>
+        <p class="hint">放弃会被如实记录（但小熊不会怪你）。</p>
+        <label>理由（帮未来的你分析）
+          <select v-model="abandonReason">
+            <option>任务比预期难</option>
+            <option>临时有事</option>
+            <option>太累了，想休息</option>
+            <option>选错任务了</option>
+            <option>其他</option>
+          </select>
+        </label>
+
+        <!-- 温和：直接确认 -->
+        <button v-if="!isStrictGuard" class="btn danger big" @click="abandon">放弃并记录</button>
+
+        <!-- 强拦截：长按 5 秒冷静确认 -->
+        <div v-else class="hold-zone">
+          <button
+            class="btn danger big hold"
+            :style="{ '--p': holdProgress + '%' }"
+            @pointerdown="holdStart"
+            @pointerup="holdCancel"
+            @pointerleave="holdCancel"
+          >
+            {{ holdDone ? '已确认，点击放弃' : '长按 5 秒冷静确认…' }}
+          </button>
+          <div class="hold-bar"><i :style="{ width: holdProgress + '%' }"></i></div>
+        </div>
+        <button class="btn ghost" @click="showAbandon = false; holdDone = false">再坚持一下</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue'
+import { useAppStore } from '../stores/app'
+import { api } from '../api'
+import { clock } from '../../../shared/stats'
+import type { Task } from '../../../shared/types'
+import BearAvatar from '../components/BearAvatar.vue'
+
+const store = useAppStore()
+const snapshot = computed(() => store.snapshot)
+
+const modes = [
+  { key: 'pomodoro' as const, icon: '🍅', label: '标准番茄', tip: '专注+短休循环' },
+  { key: 'stopwatch' as const, icon: '⏱️', label: '正计时', tip: '刷题不打断' },
+  { key: 'countdown' as const, icon: '⏳', label: '倒计时', tip: '一次性不强制休息' }
+]
+const mode = ref<'pomodoro' | 'stopwatch' | 'countdown'>('pomodoro')
+const minutes = ref(store.settings.focusMinutes)
+const taskId = ref<number | null>(null)
+const discipline = ref(store.settings.discipline)
+const showConfirm = ref(false)
+const showAbandon = ref(false)
+const abandonReason = ref('临时有事')
+
+/* 长按冷静确认 */
+const holdProgress = ref(0)
+const holdDone = ref(false)
+let holdTimer: ReturnType<typeof setInterval> | null = null
+
+const task = computed(() => store.allTasks.find((t) => t.id === taskId.value))
+const taskTitle = computed(() => task.value?.title ?? '')
+const isStrictGuard = computed(() => {
+  if (task.value?.intercept === 'strict') return true
+  if (task.value?.intercept === 'gentle') return false
+  return store.settings.guardMode === 'strict'
+})
+const guardLabel = computed(() =>
+  task.value?.intercept === 'strict'
+    ? '学霸强拦截（任务指定）'
+    : task.value?.intercept === 'gentle'
+      ? '温和（任务指定）'
+      : store.settings.guardMode === 'strict' ? '学霸强拦截' : '温和'
+)
+const modeLabel = computed(() => modes.find((m) => m.key === mode.value)?.label ?? '')
+
+function taskIntercept(t: Task): string {
+  return t.intercept === 'strict' ? '（🛡️强拦截）' : t.intercept === 'gentle' ? '（🧸温和）' : ''
+}
+
+async function confirmStart(): Promise<void> {
+  showConfirm.value = false
+  await api.start({
+    mode: mode.value,
+    taskId: taskId.value,
+    plannedMinutes: mode.value === 'stopwatch' ? 0 : minutes.value,
+    discipline: discipline.value
+  })
+}
+
+async function pause(): Promise<void> {
+  await api.pause()
+}
+
+async function resume(): Promise<void> {
+  await api.resume()
+}
+
+async function skip(): Promise<void> {
+  await api.skipBreak()
+}
+
+async function onSwitch(e: Event): Promise<void> {
+  const v = Number((e.target as HTMLSelectElement).value)
+  if (v > 0) {
+    await api.switchTask(v)
+    store.say('info', '已换绑任务，计时继续～')
+  }
+}
+
+function holdStart(): void {
+  if (holdDone.value) {
+    void abandon()
+    return
+  }
+  const t0 = Date.now()
+  holdTimer = setInterval(() => {
+    holdProgress.value = Math.min(100, ((Date.now() - t0) / 5000) * 100)
+    if (holdProgress.value >= 100) {
+      holdDone.value = true
+      if (holdTimer) clearInterval(holdTimer)
+      holdTimer = null
+    }
+  }, 100)
+}
+
+function holdCancel(): void {
+  if (holdTimer) clearInterval(holdTimer)
+  holdTimer = null
+  if (!holdDone.value) holdProgress.value = 0
+}
+
+async function abandon(): Promise<void> {
+  await api.abandon(abandonReason.value)
+  showAbandon.value = false
+  holdDone.value = false
+  holdProgress.value = 0
+}
+
+onUnmounted(holdCancel)
+</script>
+
+<style scoped>
+.focus {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 空闲 */
+.idle-view {
+  display: flex;
+  justify-content: center;
+  padding-top: 20px;
+}
+
+.setup {
+  width: 560px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modes {
+  display: flex;
+  gap: 10px;
+}
+
+.mode {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--card-2);
+}
+
+.mode.sel {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.mode-icon {
+  font-size: 26px;
+}
+
+.mode b {
+  font-size: 14px;
+}
+
+.mode small {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.form label b {
+  color: var(--primary);
+  min-width: 60px;
+  text-align: right;
+}
+
+.form label select {
+  flex: 1;
+}
+
+.form input[type='range'] {
+  flex: 1;
+  accent-color: var(--primary);
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.quick-mins {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.btn.big {
+  padding: 13px;
+  font-size: 15px;
+  justify-content: center;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* 专注中 */
+.focus-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 30px 0 20px;
+}
+
+.mode-chip {
+  font-size: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-weight: 700;
+}
+
+.big-clock {
+  font-size: 108px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  color: var(--text);
+  text-shadow: 0 6px 30px rgba(255, 107, 87, 0.25);
+}
+
+.big-clock.paused {
+  color: var(--text-2);
+}
+
+.focus-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cycle {
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.focus-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  align-items: center;
+}
+
+.switch {
+  width: auto;
+}
+
+/* 休息 */
+.break-view {
+  display: flex;
+  justify-content: center;
+  padding-top: 20px;
+}
+
+.break-card {
+  width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px;
+}
+
+.break-card h2 {
+  font-size: 20px;
+}
+
+.break-clock {
+  font-size: 56px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+
+.break-tips {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
+.bt {
+  flex: 1;
+  background: var(--card-2);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.bt b {
+  font-size: 13px;
+}
+
+.bt span {
+  color: var(--text-2);
+}
+
+/* 弹层 */
+.mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(60, 44, 32, 0.4);
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirm {
+  width: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.cf-rows {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf {
+  display: flex;
+  justify-content: space-between;
+  background: var(--card-2);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+
+.cf span {
+  color: var(--text-2);
+}
+
+.cf-say {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.8;
+}
+
+.cf-foot {
+  display: flex;
+  gap: 10px;
+}
+
+.abandon {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+}
+
+.abandon h3 {
+  font-size: 16px;
+}
+
+.abandon label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.abandon label select {
+  flex: 1;
+}
+
+.hold-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hold-bar {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+
+.hold-bar i {
+  display: block;
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.1s linear;
+}
+</style>

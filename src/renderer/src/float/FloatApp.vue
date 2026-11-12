@@ -1,0 +1,352 @@
+<template>
+  <div
+    class="float"
+    :style="{ opacity: hovered ? 1 : settings.floatOpacity }"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false"
+    @contextmenu.prevent="menu = !menu"
+  >
+    <!-- 右键小菜单 -->
+    <div v-if="menu" class="f-menu">
+      <button @click="forceMode = 'timer'; menu = false">🍅 计时模式</button>
+      <button @click="forceMode = 'plan'; menu = false">📋 计划模式</button>
+      <button @click="forceMode = 'auto'; menu = false">✨ 自动</button>
+      <button @click="hide">🙈 隐藏悬浮窗</button>
+    </div>
+
+    <!-- 头部（拖动区） -->
+    <div class="f-head drag">
+      <div class="f-head-row">
+        <span class="f-bear">🐻</span>
+        <span class="f-title" v-if="mode === 'timer'">专注中</span>
+        <span class="f-title" v-else>今日计划 {{ doneCount }}/{{ todayTasks.length }}</span>
+        <span class="f-gaokao" v-if="days !== null">{{ days }}天</span>
+      </div>
+      <div v-if="settings.dreamSchool" class="f-dream drag" :title="settings.dreamSchool">
+        🎯 {{ settings.dreamSchool }}
+      </div>
+    </div>
+
+    <!-- 计时模式 -->
+    <div v-if="mode === 'timer'" class="f-timer drag" @dblclick="showMain">
+      <div class="f-clock" :class="{ paused: snapshot?.state === 'paused' }">
+        {{ clock(snapshot?.remainSeconds ?? 0) }}
+      </div>
+      <div class="f-task">
+        <span class="dot" :style="{ background: snapshot?.subjectColor || '#ff6b57' }"></span>
+        {{ snapshot?.taskTitle || '自由专注' }}
+      </div>
+      <div class="f-hint" v-if="snapshot?.state === 'paused'">已暂停（{{ snapshot.pauseCount }} 次）</div>
+      <div class="f-hint" v-else-if="snapshot?.state === 'break' || snapshot?.state === 'long-break'">休息中～</div>
+      <div class="f-hint" v-else>第 {{ snapshot?.cycleIndex }} 个番茄 · 不负此刻</div>
+    </div>
+
+    <!-- 计划模式 -->
+    <div v-else class="f-plan">
+      <div class="f-progress"><i :style="{ width: todayTasks.length ? (doneCount / todayTasks.length) * 100 + '%' : '0%' }"></i></div>
+      <div
+        v-for="t in todayTasks.slice(0, 5)"
+        :key="t.id"
+        class="f-item"
+        :class="{ done: t.status === 'done' }"
+      >
+        <button class="no-drag f-check" :class="{ checked: t.status === 'done' }" @click="toggle(t)">
+          {{ t.status === 'done' ? '✓' : '' }}
+        </button>
+        <span class="dot" :style="{ background: subjColor(t.subjectId) }"></span>
+        <span class="f-item-title">{{ t.title }}</span>
+      </div>
+      <div v-if="todayTasks.length === 0" class="f-empty no-drag" @click="showMain">今天还没有计划，点这里添加 →</div>
+      <div v-else-if="todayTasks.length > 5" class="f-more">还有 {{ todayTasks.length - 5 }} 项…</div>
+    </div>
+
+    <!-- 底部提示（点击穿透开启时） -->
+    <div v-if="settings.floatClickThrough" class="f-ct-tip no-drag">已开启点击穿透（设置页可关闭）</div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { api, onPcEvent } from '../api'
+import { clock } from '../../../shared/stats'
+import { daysUntilGaokao, defaultSettings } from '../../../shared/types'
+import type { AppSettings, PomodoroSnapshot, Task } from '../../../shared/types'
+
+const settings = ref<AppSettings>(defaultSettings())
+const snapshot = ref<PomodoroSnapshot | null>(null)
+const todayTasks = ref<Task[]>([])
+const hovered = ref(false)
+const menu = ref(false)
+const forceMode = ref<'auto' | 'timer' | 'plan'>('auto')
+
+const days = computed(() => {
+  try {
+    return daysUntilGaokao(settings.value.gaokaoDate)
+  } catch {
+    return null
+  }
+})
+
+const mode = computed<'timer' | 'plan'>(() => {
+  if (forceMode.value !== 'auto') return forceMode.value
+  const st = snapshot.value?.state
+  return st === 'focusing' || st === 'paused' || st === 'break' || st === 'long-break' ? 'timer' : 'plan'
+})
+
+const doneCount = computed(() => todayTasks.value.filter((t) => t.status === 'done').length)
+
+const subjectColors = ref<Record<number, string>>({})
+
+function subjColor(id: number | null): string {
+  return id === null ? '#bbb' : (subjectColors.value[id] ?? '#bbb')
+}
+
+async function toggle(t: Task): Promise<void> {
+  if (t.status === 'done') await api.updateTask(t.id, { status: 'active' } as Partial<Task>)
+  else await api.completeTask(t.id)
+  todayTasks.value = await api.listToday()
+}
+
+function showMain(): void {
+  void api.showMain()
+}
+
+async function hide(): Promise<void> {
+  await api.patchSettings({ floatEnabled: false })
+}
+
+onMounted(async () => {
+  document.documentElement.style.background = 'transparent'
+  document.body.style.background = 'transparent'
+  settings.value = await api.getSettings()
+  snapshot.value = await api.snapshot()
+  todayTasks.value = await api.listToday()
+  // 科目颜色映射（轻量拉取）
+  const subjects = await api.listSubjects()
+  for (const s of subjects) subjectColors.value[s.id] = s.color
+
+  onPcEvent((e) => {
+    if (e.type === 'snapshot') snapshot.value = e.data as PomodoroSnapshot
+    else if (e.type === 'tasks-changed') void api.listToday().then((l) => (todayTasks.value = l))
+    else if (e.type === 'settings-changed') settings.value = e.data as AppSettings
+  })
+})
+</script>
+
+<style>
+/* 悬浮窗：窗口透明，仅组件本体可见 */
+html,
+body {
+  background: transparent !important;
+}
+</style>
+
+<style scoped>
+.float {
+  width: 100vw;
+  height: 100vh;
+  background: var(--card);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(70, 45, 25, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: opacity 0.25s ease;
+}
+
+.drag {
+  -webkit-app-region: drag;
+}
+
+.no-drag,
+.no-drag * {
+  -webkit-app-region: no-drag;
+}
+
+.f-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 12px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.f-head-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.f-dream {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f-bear {
+  font-size: 15px;
+}
+
+.f-title {
+  flex: 1;
+}
+
+.f-gaokao {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.f-timer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.f-clock {
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.f-clock.paused {
+  color: var(--text-2);
+}
+
+.f-task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.f-hint {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+/* 计划模式 */
+.f-plan {
+  flex: 1;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.f-progress {
+  height: 5px;
+  background: var(--bg-soft);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.f-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--primary));
+  border-radius: 4px;
+  transition: width 0.4s;
+}
+
+.f-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.f-item.done .f-item-title {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+.f-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.f-check.checked {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.f-item-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.f-empty {
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.f-more {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.f-ct-tip {
+  font-size: 10px;
+  color: var(--text-2);
+  text-align: center;
+  padding: 2px;
+  background: var(--bg-soft);
+}
+
+/* 右键菜单 */
+.f-menu {
+  position: absolute;
+  top: 34px;
+  right: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  animation: popIn 0.15s ease;
+}
+
+.f-menu button {
+  -webkit-app-region: no-drag;
+  padding: 7px 14px;
+  font-size: 12px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.f-menu button:hover {
+  background: var(--bg-soft);
+}
+</style>
