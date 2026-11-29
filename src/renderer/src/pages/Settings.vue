@@ -80,6 +80,24 @@
     </section>
 
     <!-- 关于 -->
+    <section class="card">
+      <h3>🔐 自律密码</h3>
+      <p class="hint">给自己设一把小锁：想放弃番茄时需要先输密码。防的是三分钟的冲动，不是你。</p>
+      <template v-if="!hasPw">
+        <div class="rows">
+          <label>新密码 <input type="password" v-model="pw1" placeholder="至少 4 位" /></label>
+          <label>再输一次 <input type="password" v-model="pw2" /></label>
+        </div>
+        <button class="btn" :disabled="pw1.length < 4 || pw1 !== pw2" @click="setPw">🔒 设定密码</button>
+      </template>
+      <template v-else>
+        <p>✅ 已设定。想放弃时，小熊会先要密码。</p>
+        <label>输入当前密码解除 <input type="password" v-model="pwOld" /></label>
+        <button class="btn" @click="clearPw">解除密码</button>
+      </template>
+      <p v-if="pwMsg" class="hint">{{ pwMsg }}</p>
+    </section>
+
     <section class="card about">
       <h3>🐻 关于小熊蕃茄</h3>
       <div class="about-rows">
@@ -139,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import type { AppSettings, ForegroundInfo } from '../../../shared/types'
@@ -234,6 +252,31 @@ async function testForeground(): Promise<void> {
 async function exportBackup(): Promise<void> {
   const r = await api.backupExport()
   if (r.ok) store.say('cheer', `备份已导出到 ${r.path}`)
+}
+
+// ---------- 自律密码 ----------
+const hasPw = computed(() => !!store.settings.disciplinePasswordHash)
+const pw1 = ref('')
+const pw2 = ref('')
+const pwOld = ref('')
+const pwMsg = ref('')
+
+async function setPw(): Promise<void> {
+  store.settings = await api.setPassword(pw1.value)
+  pwMsg.value = '锁上了 🔒 想放弃时先问问自己还要不要'
+  pw1.value = ''
+  pw2.value = ''
+}
+
+async function clearPw(): Promise<void> {
+  const ok = await api.verifyPassword(pwOld.value)
+  if (!ok) {
+    pwMsg.value = '密码不对，解除失败'
+    return
+  }
+  store.settings = await api.setPassword(null)
+  pwMsg.value = '已解除。相信自己，不带锁也能坚持 💪'
+  pwOld.value = ''
 }
 
 const checking = ref(false)

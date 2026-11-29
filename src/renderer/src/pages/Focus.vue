@@ -126,6 +126,13 @@
           </select>
         </label>
 
+        <template v-if="pwNeeded">
+          <label>自律密码
+            <input type="password" v-model="abandonPw" @keyup.enter="abandon" />
+          </label>
+          <p class="hint" v-if="abandonMsg">{{ abandonMsg }}</p>
+        </template>
+
         <!-- 温和：直接确认 -->
         <button v-if="!isStrictGuard" class="btn danger big" @click="abandon">放弃并记录</button>
 
@@ -172,6 +179,10 @@ const discipline = ref(store.settings.discipline)
 const showConfirm = ref(false)
 const showAbandon = ref(false)
 const abandonReason = ref('临时有事')
+// ---------- 自律密码拦截 ----------
+const pwNeeded = computed(() => !!store.settings.disciplinePasswordHash)
+const abandonPw = ref('')
+const abandonMsg = ref('')
 
 /* 长按冷静确认 */
 const holdProgress = ref(0)
@@ -251,10 +262,19 @@ function holdCancel(): void {
 }
 
 async function abandon(): Promise<void> {
+  if (pwNeeded.value) {
+    const ok = await api.verifyPassword(abandonPw.value)
+    if (!ok) {
+      abandonMsg.value = '密码不对。设锁时的你在为现在的你把关 🐻'
+      return
+    }
+  }
   await api.abandon(abandonReason.value)
   showAbandon.value = false
   holdDone.value = false
   holdProgress.value = 0
+  abandonPw.value = ''
+  abandonMsg.value = ''
 }
 
 onUnmounted(holdCancel)

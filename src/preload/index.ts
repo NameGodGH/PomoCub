@@ -6,6 +6,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 const INVOKE_ALLOWED = new Set([
   'pc:settings:get',
   'pc:settings:patch',
+  'pc:settings:set-password',
+  'pc:settings:verify-password',
   'pc:subjects:list',
   'pc:subjects:create',
   'pc:subjects:rename',

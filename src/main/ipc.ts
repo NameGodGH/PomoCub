@@ -16,6 +16,7 @@ import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
 import { log } from './logger'
 import { buildDiagnosticsReport, type DbCounts } from './services/diagnostics.service'
 import { checkForUpdate, type UpdateCheckResult } from './services/update.service'
+import { hashPassword, verifyPassword } from './services/password.service'
 
 export interface IpcContext {
   db: DB
@@ -50,6 +51,15 @@ export function registerIpc(ctx: IpcContext): void {
     if (patch.floatEnabled === true) windows.showFloat()
     return next
   })
+
+  /* ---------- 自律密码 ---------- */
+  ipcMain.handle('pc:settings:set-password', (_e, pw: unknown) => {
+    const hash = hashPassword(typeof pw === 'string' ? pw : '')
+    return ctx.saveSettings({ disciplinePasswordHash: hash })
+  })
+  ipcMain.handle('pc:settings:verify-password', (_e, pw: unknown) =>
+    verifyPassword(typeof pw === 'string' ? pw : '', ctx.getSettings().disciplinePasswordHash ?? '')
+  )
 
   /* ---------- 科目 ---------- */
   ipcMain.handle('pc:subjects:list', () => subjectsRepo.list(db))

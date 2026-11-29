@@ -54,6 +54,8 @@ export const api = {
     window.pc.invoke<QuickNoteRecord[]>('pc:notes:by-pomodoro', id),
 
   /* 分心 */
+  setPassword: (pw: string | null) => window.pc.invoke<AppSettings>('pc:settings:set-password', pw),
+  verifyPassword: (pw: string) => window.pc.invoke<boolean>('pc:settings:verify-password', pw),
   distractionsToday: () => window.pc.invoke<DistractionRecord[]>('pc:distractions:today'),
   distractionsByPomodoro: (id: number) =>
     window.pc.invoke<DistractionRecord[]>('pc:distractions:by-pomodoro', id),

@@ -141,6 +141,8 @@ export interface AppSettings {
   guardMode: GuardMode
   autoStartNext: boolean
   soundEnabled: boolean
+  /** 自律密码哈希（sha256 hex，空=未设置）。只存本机，防的是三分钟冲动 */
+  disciplinePasswordHash?: string
   /* 高考与自定义考试（如浙江首考） */
   gaokaoDate: string
   dreamSchool: string

@@ -1,8 +1,7 @@
-feat: 日报周报——小熊写的回顾文本，可一键复制写日记
+feat: 自律密码——给自己设一把防冲动的小锁
 
-- shared/report.ts 纯函数：日报（专注/任务/学科 Top2/走神/挡屏 + 当日语录）、周报（活跃天/总数/平均/最佳一天/放弃）
-- 语气守则：只陈述事实 + 温和鼓励，不评判不施压（学伴不是监工）；全空周给开场白
-- quoteOfDay 按日期哈希稳定抽语录，同一天同一条
-- Stats 页新增日报/周报卡片：tab 切换 + 📋 复制文本
-- 测试 +9（共 86）；顺手把 ambient 拆成 core（零 DOM 可测）+ 门面（AudioContext 包装），修复 node 侧 tsc 扫到 DOM 类型
-- 清理误入库的 .git-msg.tmp；.gitignore 增补防御 CON
+- 设置页可设定/解除密码（sha256 落库不存明文，恒定时间比较）
+- 设了密码后，放弃番茄需要先输对密码；输错小熊温和提醒（不惩罚）
+- 解除密码需验证当前密码，防止冲动时顺手拆锁
+- password.service 纯函数 +8 测试（共 94 例）
+- IPC：pc:settings:set-password / pc:settings:verify-password（preload 白名单内）
