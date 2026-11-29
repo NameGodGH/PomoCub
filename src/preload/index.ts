@@ -8,6 +8,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:settings:patch',
   'pc:settings:set-password',
   'pc:settings:verify-password',
+  'pc:exam:report',
   'pc:subjects:list',
   'pc:subjects:create',
   'pc:subjects:rename',

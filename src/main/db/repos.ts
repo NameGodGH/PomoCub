@@ -277,6 +277,16 @@ function rowToPomo(r: PomoRow): PomodoroRecord {
   }
 }
 
+/** 取时间区间内最近一条已结束的番茄（模拟考考纪用） */
+export function latestFinishedBetween(db: DB, fromIso: string, toIso: string) {
+  return get<PomoRow>(
+    db,
+    "SELECT * FROM pomodoros WHERE started_at >= ? AND started_at <= ? AND status != 'running' ORDER BY id DESC LIMIT 1",
+    fromIso,
+    toIso
+  )
+}
+
 export const pomodorosRepo = {
   insert(db: DB, p: Omit<PomodoroRecord, 'id'>): number {
     const r = run(
@@ -410,6 +420,11 @@ function rowToDist(r: DistRow): DistractionRecord {
     kind: r.kind as DistractionKind,
     isFalsePositive: !!r.is_false_positive
   }
+}
+
+/** 取某次番茄期间的全部走神段（含误报，报告层自行剔除） */
+export function listByPomodoro(db: DB, pomodoroId: number) {
+  return all<DistRow>(db, 'SELECT * FROM distractions WHERE pomodoro_id = ? ORDER BY id', pomodoroId)
 }
 
 export const distractionsRepo = {

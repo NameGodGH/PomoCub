@@ -90,6 +90,7 @@
         </div>
 
         <button class="btn primary big" @click="showConfirm = true">🚀 开始专注</button>
+        <button class="btn big" @click="showExam = true">📝 模拟考</button>
         <p class="hint">快捷键：Alt+Shift+S 开始 / 暂停 · Alt+Shift+N 专注速记</p>
       </div>
     </div>
@@ -107,6 +108,40 @@
         <div class="cf-foot">
           <button class="btn" @click="showConfirm = false">再想想</button>
           <button class="btn primary" @click="confirmStart">开始专注 🚀</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模拟考设置卡 -->
+    <div v-if="showExam" class="mask" @click.self="showExam = false">
+      <div class="card confirm">
+        <BearAvatar mood="focus" :size="76" />
+        <h3>📝 模拟考</h3>
+        <p class="hint">像考场一样坐满一整段时间：强制严格档，走神会被挡回来并记录。</p>
+        <label>绑定任务
+          <select v-model="examTaskId">
+            <option :value="0">自由专注（整卷）</option>
+            <option v-for="t in store.todayTasks" :key="t.id" :value="t.id">{{ t.title }}</option>
+          </select>
+        </label>
+        <div class="exam-presets">
+          <button v-for="p in EXAM_PRESETS" :key="p.min" class="btn small" :class="{ primary: examMinutes === p.min }" @click="examMinutes = p.min">{{ p.min }} 分钟</button>
+        </div>
+        <div class="cf-foot">
+          <button class="btn" @click="showExam = false">再想想</button>
+          <button class="btn primary" @click="startExam">开考 ✊</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 考纪卡（考完/中断后弹出） -->
+    <div v-if="examReport" class="mask" @click.self="examReport = null">
+      <div class="card confirm">
+        <BearAvatar mood="cheer" :size="76" />
+        <h3>📋 考纪回顾</h3>
+        <p class="cf-say" style="white-space: pre-wrap">{{ examReportText }}</p>
+        <div class="cf-foot">
+          <button class="btn primary" @click="examReport = null">知道了 🐻</button>
         </div>
       </div>
     </div>
@@ -156,10 +191,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { clock } from '../../../shared/stats'
+import { EXAM_PRESETS, formatExamReport, type ExamReport } from '../../../shared/exam'
 import type { Task } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 import AmbientBar from '../components/AmbientBar.vue'
@@ -177,6 +213,42 @@ const minutes = ref(store.settings.focusMinutes)
 const taskId = ref<number | null>(null)
 const discipline = ref(store.settings.discipline)
 const showConfirm = ref(false)
+// ---------- 模拟考 ----------
+const showExam = ref(false)
+const examMinutes = ref(90)
+const examTaskId = ref(0)
+const examActive = ref(false)
+const examStartedAt = ref('')
+const examReport = ref<ExamReport | null>(null)
+const examReportText = computed(() => (examReport.value ? formatExamReport(examReport.value) : ''))
+
+async function startExam(): Promise<void> {
+  examStartedAt.value = new Date().toISOString()
+  examActive.value = true
+  examReport.value = null
+  showExam.value = false
+  await api.start({
+    mode: 'pomodoro',
+    plannedMinutes: examMinutes.value,
+    guardMode: 'strict',
+    taskId: examTaskId.value > 0 ? examTaskId.value : null
+  })
+}
+
+async function finishExam(): Promise<void> {
+  examActive.value = false
+  const toIso = new Date().toISOString()
+  examReport.value = await api.examReport(examStartedAt.value, toIso)
+}
+
+watch(
+  () => store.snapshot?.state,
+  (st, prev) => {
+    if (examActive.value && (st === 'break' || st === 'idle') && (prev === 'focusing' || prev === 'paused')) {
+      void finishExam()
+    }
+  }
+)
 const showAbandon = ref(false)
 const abandonReason = ref('临时有事')
 // ---------- 自律密码拦截 ----------
@@ -544,6 +616,12 @@ onUnmounted(holdCancel)
 .cf-foot {
   display: flex;
   gap: 10px;
+}
+
+.exam-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .abandon {

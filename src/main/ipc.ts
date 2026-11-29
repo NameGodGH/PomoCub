@@ -17,6 +17,9 @@ import { log } from './logger'
 import { buildDiagnosticsReport, type DbCounts } from './services/diagnostics.service'
 import { checkForUpdate, type UpdateCheckResult } from './services/update.service'
 import { hashPassword, verifyPassword } from './services/password.service'
+import { emptyExamReport, type ExamReport } from '../shared/exam'
+import { latestFinishedBetween } from './db/repos'
+import { listByPomodoro } from './db/repos'
 
 export interface IpcContext {
   db: DB
@@ -60,6 +63,25 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:settings:verify-password', (_e, pw: unknown) =>
     verifyPassword(typeof pw === 'string' ? pw : '', ctx.getSettings().disciplinePasswordHash ?? '')
   )
+
+  /* ---------- 模拟考考纪 ---------- */
+  ipcMain.handle('pc:exam:report', (_e, p: unknown): ExamReport => {
+    const o = (p ?? {}) as { fromIso?: unknown; toIso?: unknown }
+    if (typeof o.fromIso !== 'string' || typeof o.toIso !== 'string') return emptyExamReport()
+    const rec = latestFinishedBetween(db, o.fromIso, o.toIso)
+    if (!rec) return emptyExamReport()
+    const rows = listByPomodoro(db, rec.id)
+    const real = rows.filter((x) => !x.is_false_positive)
+    return {
+      found: true,
+      plannedMinutes: rec.planned_minutes,
+      actualSeconds: rec.actual_seconds,
+      status: rec.status,
+      abandonReason: rec.abandon_reason,
+      distractionCount: real.length,
+      distractionSeconds: real.reduce((acc, x) => acc + x.duration_sec, 0)
+    }
+  })
 
   /* ---------- 科目 ---------- */
   ipcMain.handle('pc:subjects:list', () => subjectsRepo.list(db))

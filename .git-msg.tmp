@@ -1,7 +1,0 @@
-feat: 自律密码——给自己设一把防冲动的小锁
-
-- 设置页可设定/解除密码（sha256 落库不存明文，恒定时间比较）
-- 设了密码后，放弃番茄需要先输对密码；输错小熊温和提醒（不惩罚）
-- 解除密码需验证当前密码，防止冲动时顺手拆锁
-- password.service 纯函数 +8 测试（共 94 例）
-- IPC：pc:settings:set-password / pc:settings:verify-password（preload 白名单内）
