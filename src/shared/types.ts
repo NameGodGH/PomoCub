@@ -160,6 +160,8 @@ export interface AppSettings {
   floatPosition: { x: number; y: number } | null
   /* 系统 */
   autoLaunch: boolean
+  /** opt-in：仅查询新版本，不自动下载 */
+  checkUpdates: boolean
   theme: 'auto' | 'light' | 'dark'
   onboardingDone: boolean
   /* 科目 → 学习软件自动放行 */
@@ -299,6 +301,7 @@ export function defaultSettings(): AppSettings {
     floatClickThrough: false,
     floatPosition: null,
     autoLaunch: false,
+    checkUpdates: false,
     theme: 'auto',
     onboardingDone: false,
     subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP }

@@ -89,6 +89,17 @@ export const api = {
   /* 系统 */
   getVersion: () => window.pc.invoke<string>('pc:app:version'),
   backupExport: () => window.pc.invoke<{ ok: boolean; path?: string }>('pc:backup:export'),
+  exportDiagnostics: () => window.pc.invoke<{ ok: boolean; path?: string }>('pc:diagnostics:export'),
+  checkUpdate: () =>
+    window.pc.invoke<{
+      ok: boolean
+      current: string
+      latest?: string
+      hasUpdate?: boolean
+      url?: string
+      error?: string
+    }>('pc:update:check'),
+  openUpdateUrl: (url: string) => window.pc.invoke<boolean>('pc:update:open-url', { url }),
   floatPosition: (x: number, y: number) => window.pc.invoke<void>('pc:float:position', { x, y }),
   shieldBack: () => window.pc.invoke<void>('pc:shield:back'),
   showMain: () => window.pc.invoke<void>('pc:window:show-main')

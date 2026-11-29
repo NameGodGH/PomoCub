@@ -15,6 +15,7 @@ import { HotkeyService } from './services/hotkey.service'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
 import { initLogger, log } from './logger'
+import { checkForUpdate, type UpdateCheckResult } from './services/update.service'
 import type { AppSettings, PomodoroSnapshot } from '../shared/types'
 import { daysUntilGaokao } from '../shared/types'
 
@@ -32,6 +33,7 @@ let monitor: MonitorService
 let tray: TrayService
 let hotkey: HotkeyService
 let tickTimer: ReturnType<typeof setInterval> | null = null
+let updateTimer: NodeJS.Timeout | null = null
 
 /* ---------- 单实例 ---------- */
 const gotLock = app.requestSingleInstanceLock()
@@ -192,7 +194,8 @@ async function main(): Promise<void> {
       windows.setSettings(s)
       tray.setGaokaoDate(s.gaokaoDate)
       windows.broadcast('settings-changed', s)
-    }
+    },
+    checkUpdate: (manual) => runUpdateCheck(manual)
   })
 
   /* ---------- 启动窗口 ---------- */
@@ -207,6 +210,23 @@ async function main(): Promise<void> {
   engine.restore()
   monitor.start(1000)
   tickTimer = setInterval(() => engine.tick(), 1000)
+  /* ---------- 检查更新（opt-in：设置开启才查；发现新版用小熊气泡提醒一次） ---------- */
+  const runUpdateCheck = (manual: boolean): Promise<UpdateCheckResult> => {
+    if (!manual && !settings.checkUpdates) {
+      return Promise.resolve({ ok: false, current: app.getVersion(), error: '未开启自动检查' })
+    }
+    return checkForUpdate(app.getVersion()).then((r) => {
+      if (r.ok && r.hasUpdate) {
+        windows.broadcast('bear', { kind: 'info', message: '发现新版本 ' + r.latest + '！到 设置 → 关于 获取下载链接 🎉' })
+        log.info('发现新版本：' + r.latest + '（当前 ' + r.current + '）')
+      }
+      return r
+    })
+  }
+  if (settings.checkUpdates) void runUpdateCheck(false)
+  updateTimer = setInterval(() => void runUpdateCheck(false), 24 * 60 * 60 * 1000)
+  updateTimer.unref?.()
+
 
   log.info('小熊蕃茄已就绪')
 

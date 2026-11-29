@@ -45,7 +45,10 @@ const INVOKE_ALLOWED = new Set([
   'pc:float:toggle',
   'pc:shield:back',
   'pc:window:show-main',
-  'pc:app:version'
+  'pc:app:version',
+  'pc:diagnostics:export',
+  'pc:update:check',
+  'pc:update:open-url'
 ])
 
 export interface PcEvent {

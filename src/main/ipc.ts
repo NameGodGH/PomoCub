@@ -1,8 +1,9 @@
 /**
  * 小熊蕃茄 —— IPC 通道注册（invoke 模式，contextBridge 白名单）
  */
-import { ipcMain, dialog, app } from 'electron'
-import { copyFileSync } from 'node:fs'
+import { ipcMain, dialog, app, shell } from 'electron'
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
 import { get } from './db'
@@ -13,6 +14,8 @@ import type { WindowManager } from './windows'
 import type { AppSettings, StartPayload } from '../shared/types'
 import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
 import { log } from './logger'
+import { buildDiagnosticsReport, type DbCounts } from './services/diagnostics.service'
+import { checkForUpdate, type UpdateCheckResult } from './services/update.service'
 
 export interface IpcContext {
   db: DB
@@ -22,6 +25,8 @@ export interface IpcContext {
   getSettings: () => AppSettings
   saveSettings: (patch: Partial<AppSettings>) => AppSettings
   onSettingsChanged: (s: AppSettings) => void
+  /** 检查更新（index.ts 提供；manual=true 跳过 opt-in 判断） */
+  checkUpdate: (manual: boolean) => Promise<UpdateCheckResult>
 }
 
 export type { StartPayload }
@@ -245,6 +250,55 @@ export function registerIpc(ctx: IpcContext): void {
     return { ok: true, path: r.filePath }
   })
 
+  /* ---------- 诊断日志（隐私承诺：只含版本/开关/条数/日志文本，绝无内容数据） ---------- */
+  ipcMain.handle('pc:diagnostics:export', async () => {
+    const cnt = (t: string): number => get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM ' + t)?.c ?? 0
+    const counts: DbCounts = {
+      tasks: cnt('tasks'),
+      subjects: cnt('subjects'),
+      pomodoros: cnt('pomodoros'),
+      distractions: cnt('distractions'),
+      notes: cnt('notes')
+    }
+    let tail: string[] = []
+    try {
+      const raw = readFileSync(join(app.getPath('userData'), 'logs', 'main.log'), 'utf8')
+      tail = raw.split(/\r?\n/).slice(-200)
+    } catch {
+      tail = ['（日志文件尚不存在）']
+    }
+    const report = buildDiagnosticsReport({
+      now: new Date().toISOString(),
+      appVersion: app.getVersion(),
+      electronVersion: process.versions.electron ?? '?',
+      nodeVersion: process.versions.node,
+      platform: process.platform,
+      arch: process.arch,
+      osRelease: os.release(),
+      settings: ctx.getSettings(),
+      counts,
+      logTailLines: tail
+    })
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    const r = await dialog.showSaveDialog(windows.mainWindow(), {
+      title: '导出诊断日志',
+      defaultPath: 'pomocub-诊断-' + stamp + '.txt',
+      filters: [{ name: '文本文件', extensions: ['txt'] }]
+    })
+    if (r.canceled || !r.filePath) return { ok: false }
+    writeFileSync(r.filePath, report, 'utf8')
+    log.info('诊断日志已导出：' + r.filePath)
+    return { ok: true, path: r.filePath }
+  })
+
+  /* ---------- 检查更新（opt-in，绝不自动下载安装） ---------- */
+  ipcMain.handle('pc:update:check', () => ctx.checkUpdate(true))
+  ipcMain.handle('pc:update:open-url', (_e, p: { url: string }) => {
+    const u = typeof p?.url === 'string' ? p.url : ''
+    if (!u.startsWith('https://github.com/NameGodGH/PomoCub')) return false
+    void shell.openExternal(u)
+    return true
+  })
   /* ---------- 悬浮窗 ---------- */
   ipcMain.handle('pc:float:position', (_e, pos: { x: number; y: number }) => {
     ctx.saveSettings({ floatPosition: pos })

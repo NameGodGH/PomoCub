@@ -86,6 +86,14 @@
         <p><b>小熊蕃茄 PomoCub</b> · v{{ pcVersion }}</p>
         <p>作者：蔡骐阳</p>
         <p>授权：🎓 高考生免费试用</p>
+        <div class="rows">
+          <label class="chk"><input type="checkbox" v-model="f.checkUpdates" />自动检查更新（默认关闭；只查询新版本号，不自动下载安装）</label>
+          <div class="sys-actions">
+            <button class="btn" :disabled="checking" @click="checkUpdate">🔍 检查更新</button>
+            <button v-if="updateUrl" class="btn" @click="openUpdateUrl">⬇️ 获取新版本 {{ updateLatest }}</button>
+          </div>
+          <p v-if="updateMsg" class="hint">{{ updateMsg }}</p>
+        </div>
         <p class="hint">陪伴每一颗在电脑前专心向学的心。所有数据仅保存在本机。</p>
       </div>
     </section>
@@ -226,6 +234,32 @@ async function testForeground(): Promise<void> {
 async function exportBackup(): Promise<void> {
   const r = await api.backupExport()
   if (r.ok) store.say('cheer', `备份已导出到 ${r.path}`)
+}
+
+const checking = ref(false)
+const updateMsg = ref('')
+const updateUrl = ref('')
+const updateLatest = ref('')
+
+async function checkUpdate(): Promise<void> {
+  checking.value = true
+  updateMsg.value = '正在检查…'
+  try {
+    const r = await api.checkUpdate()
+    if (!r.ok) updateMsg.value = '检查失败：' + (r.error ?? '网络不可达') + '（不影响使用）'
+    else if (r.hasUpdate) {
+      updateMsg.value = '发现新版本 ' + r.latest + '（当前 v' + r.current + '）'
+      updateUrl.value = r.url ?? ''
+      updateLatest.value = r.latest ?? ''
+    } else updateMsg.value = '已是最新版本 v' + r.current + ' ✅'
+  } finally {
+    checking.value = false
+  }
+}
+
+async function openUpdateUrl(): Promise<void> {
+  const ok = await api.openUpdateUrl(updateUrl.value)
+  if (!ok) store.say('info', '链接仅支持打开小熊的 GitHub 发布页')
 }
 
 async function rerunOnboarding(): Promise<void> {
