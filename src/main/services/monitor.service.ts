@@ -10,7 +10,6 @@
  */
 import koffi from 'koffi'
 import { basename } from 'node:path'
-import { app } from 'electron'
 import type { AppSettings, DistractionKind } from '../../shared/types'
 import { localDayKey } from '../../shared/types'
 
@@ -50,10 +49,11 @@ export class MonitorService {
   private lastForeground: ForegroundInfo | null = null
   private lastTickAt = 0
   private selfProcess = basename(process.execPath).toLowerCase()
+  /** FFI 函数组；测试注入假实现以脱离 user32.dll 依赖 */
   private fns: Win32Fns
 
-  constructor(private deps: MonitorDeps) {
-    this.fns = loadWin32()
+  constructor(private deps: MonitorDeps, fns: Win32Fns = loadWin32()) {
+    this.fns = fns
   }
 
   start(intervalMs = 1000): void {

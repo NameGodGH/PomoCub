@@ -1,0 +1,240 @@
+/**
+ * 数据库与仓储层单元测试（临时目录真实 SQLite，非内存桩）
+ * 覆盖：科目/任务/番茄记录/分心记录/设置/活动状态 六个仓储。
+ */
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { openDatabase, closeDatabase } from '../src/main/db'
+import type { DB } from '../src/main/db'
+import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo } from '../src/main/db/repos'
+import { defaultSettings } from '../src/shared/types'
+import type { PomodoroRecord, DistractionRecord } from '../src/shared/types'
+
+let dir = ''
+let db: DB
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'pomocub-test-'))
+  db = openDatabase(dir)
+})
+
+afterEach(() => {
+  closeDatabase()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/* ---------- 测试数据工厂 ---------- */
+function pomoRecord(patch: Partial<Omit<PomodoroRecord, 'id'>> = {}): Omit<PomodoroRecord, 'id'> {
+  return {
+    taskId: null,
+    subjectId: null,
+    mode: 'pomodoro',
+    discipline: 'strict',
+    guardMode: 'gentle',
+    dayKey: '2026-11-29',
+    startedAt: '2026-11-29T10:00:00.000Z',
+    endedAt: null,
+    plannedMinutes: 25,
+    actualSeconds: 0,
+    status: 'running',
+    pauseCount: 0,
+    abandonReason: null,
+    taskSwitched: false,
+    isManual: false,
+    ...patch
+  }
+}
+
+function distRecord(patch: Partial<Omit<DistractionRecord, 'id'>> = {}): Omit<DistractionRecord, 'id'> {
+  return {
+    pomodoroId: null,
+    processName: 'game.exe',
+    windowTitle: '游戏窗口',
+    dayKey: '2026-11-29',
+    startedAt: '2026-11-29T10:01:00.000Z',
+    endedAt: null,
+    durationSec: 0,
+    kind: 'wander',
+    isFalsePositive: false,
+    ...patch
+  }
+}
+
+describe('subjectsRepo', () => {
+  it('创建 + 按 sort 排序列出', () => {
+    subjectsRepo.create(db, '数学', '#ff0000', 2)
+    subjectsRepo.create(db, '语文', '#00ff00', 1)
+    const list = subjectsRepo.list(db)
+    expect(list.map((s) => s.name)).toEqual(['语文', '数学'])
+    expect(list[0]).toMatchObject({ color: '#00ff00', sort: 1 })
+  })
+
+  it('rename 可只改名或连同颜色', () => {
+    const s = subjectsRepo.create(db, '数学', '#ff0000', 0)
+    subjectsRepo.rename(db, s.id, '高等数学')
+    expect(subjectsRepo.list(db)[0]).toMatchObject({ name: '高等数学', color: '#ff0000' })
+    subjectsRepo.rename(db, s.id, '高数', '#0000ff')
+    expect(subjectsRepo.list(db)[0]).toMatchObject({ name: '高数', color: '#0000ff' })
+  })
+
+  it('remove 科目时其下任务的 subjectId 置空（不级联删任务）', () => {
+    const s = subjectsRepo.create(db, '数学', '#ff0000', 0)
+    tasksRepo.create(db, { title: '刷题', subjectId: s.id })
+    subjectsRepo.remove(db, s.id)
+
+    expect(subjectsRepo.list(db)).toHaveLength(0)
+    const t = tasksRepo.listAll(db)[0]
+    expect(t.title).toBe('刷题')
+    expect(t.subjectId).toBeNull()
+  })
+})
+
+describe('tasksRepo', () => {
+  it('create 默认值齐全 + byId 读取', () => {
+    const t = tasksRepo.create(db, { title: '背单词' })
+    const got = tasksRepo.byId(db, t.id)
+    expect(got).toBeDefined()
+    expect(got).toMatchObject({
+      title: '背单词',
+      note: '',
+      priority: 'mid',
+      estimatePomodoros: 1,
+      actualPomodoros: 0,
+      status: 'active',
+      isToday: true
+    })
+  })
+
+  it('update 局部补丁生效', () => {
+    const t = tasksRepo.create(db, { title: '背单词' })
+    tasksRepo.update(db, t.id, { title: '背 50 个单词', priority: 'high', estimatePomodoros: 3 })
+    expect(tasksRepo.byId(db, t.id)).toMatchObject({
+      title: '背 50 个单词',
+      priority: 'high',
+      estimatePomodoros: 3
+    })
+  })
+
+  it('complete / reopen 状态流转', () => {
+    const t = tasksRepo.create(db, { title: '错题本' })
+    tasksRepo.complete(db, t.id)
+    expect(tasksRepo.byId(db, t.id)).toMatchObject({ status: 'done' })
+    expect(tasksRepo.byId(db, t.id)?.completedAt).toBeTruthy()
+
+    tasksRepo.reopen(db, t.id)
+    expect(tasksRepo.byId(db, t.id)).toMatchObject({ status: 'active', completedAt: null })
+  })
+
+  it('addToToday / listToday / postponeToday 今日视图流转', () => {
+    const a = tasksRepo.create(db, { title: '今日任务' })
+    const b = tasksRepo.create(db, { title: '普通任务', isToday: false })
+    tasksRepo.addToToday(db, a.id)
+
+    const today = tasksRepo.listToday(db)
+    expect(today.map((t) => t.title)).toEqual(['今日任务'])
+
+    tasksRepo.complete(db, a.id)
+    tasksRepo.postponeToday(db, '2026-11-30') // a 已完成不应被搬走
+    expect(tasksRepo.byId(db, a.id)?.status).toBe('done')
+    // b 不在今日列表，postpone 不影响
+    expect(tasksRepo.byId(db, b.id)?.isToday).toBe(false)
+  })
+
+  it('remove 删除任务', () => {
+    const t = tasksRepo.create(db, { title: '临时' })
+    tasksRepo.remove(db, t.id)
+    expect(tasksRepo.byId(db, t.id)).toBeUndefined()
+  })
+})
+
+describe('pomodorosRepo', () => {
+  it('insert + findRunning + update 结算', () => {
+    const id = pomodorosRepo.insert(db, pomoRecord())
+    expect(pomodorosRepo.findRunning(db)?.id).toBe(id)
+
+    pomodorosRepo.update(db, id, { status: 'completed', endedAt: '2026-11-29T10:25:00.000Z', actualSeconds: 1500 })
+    expect(pomodorosRepo.findRunning(db)).toBeUndefined()
+    expect(pomodorosRepo.byId(db, id)).toMatchObject({ status: 'completed', actualSeconds: 1500 })
+  })
+
+  it('listByDay 与 listRange 按日取数', () => {
+    pomodorosRepo.insert(db, pomoRecord({ dayKey: '2026-11-28', status: 'completed' }))
+    pomodorosRepo.insert(db, pomoRecord({ dayKey: '2026-11-29', status: 'completed' }))
+    pomodorosRepo.insert(db, pomoRecord({ dayKey: '2026-11-30', status: 'completed' }))
+
+    expect(pomodorosRepo.listByDay(db, '2026-11-29')).toHaveLength(1)
+    expect(pomodorosRepo.listRange(db, '2026-11-28', '2026-11-29')).toHaveLength(2)
+  })
+
+  it('addManual 写入手动补录（completed + 时长换算）', () => {
+    const subject = subjectsRepo.create(db, '数学', '#ff0000', 0)
+    const id = pomodorosRepo.addManual(db, null, subject.id, 30, new Date('2026-11-29T08:00:00.000Z'))
+    const r = pomodorosRepo.byId(db, id)
+    expect(r?.status).toBe('completed')
+    expect(r?.actualSeconds).toBe(30 * 60)
+    expect(r?.subjectId).toBe(subject.id)
+  })
+})
+
+describe('distractionsRepo', () => {
+  it('insert + close 结算时长', () => {
+    const id = distractionsRepo.insert(db, distRecord())
+    expect(distractionsRepo.listByDay(db, '2026-11-29')[0]?.endedAt).toBeNull()
+
+    distractionsRepo.close(db, id, '2026-11-29T10:03:00.000Z', 120)
+    expect(distractionsRepo.listByDay(db, '2026-11-29')[0]).toMatchObject({
+      endedAt: '2026-11-29T10:03:00.000Z',
+      durationSec: 120
+    })
+  })
+
+  it('interceptedToday 只统计非误报的 forced', () => {
+    distractionsRepo.insert(db, distRecord({ kind: 'forced' }))
+    distractionsRepo.insert(db, distRecord({ kind: 'forced', isFalsePositive: true }))
+    distractionsRepo.insert(db, distRecord({ kind: 'wander' }))
+    distractionsRepo.insert(db, distRecord({ kind: 'forced', dayKey: '2026-11-28' }))
+
+    expect(distractionsRepo.interceptedToday(db, '2026-11-29')).toBe(1)
+  })
+
+  it('markFalsePositive + falsePositiveByProcess 按进程聚合', () => {
+    const a = distractionsRepo.insert(db, distRecord({ processName: 'game.exe' }))
+    distractionsRepo.insert(db, distRecord({ processName: 'game.exe' }))
+    distractionsRepo.markFalsePositive(db, a, true)
+
+    expect(distractionsRepo.falsePositiveByProcess(db)).toEqual([{ processName: 'game.exe', count: 1 }])
+  })
+})
+
+describe('settingsRepo', () => {
+  it('首次 load 返回默认值并落库', () => {
+    const s = settingsRepo.load(db)
+    expect(s).toEqual(defaultSettings())
+    // 第二次 load 走已存分支，仍一致
+    expect(settingsRepo.load(db)).toEqual(s)
+  })
+
+  it('save 后 load 合并回读（新字段兜底默认值）', () => {
+    settingsRepo.save(db, { ...defaultSettings(), focusMinutes: 33, blacklist: ['game.exe'] })
+    const s = settingsRepo.load(db)
+    expect(s.focusMinutes).toBe(33)
+    expect(s.blacklist).toEqual(['game.exe'])
+    expect(s.whitelist).toEqual(defaultSettings().whitelist) // 未改字段保持默认
+  })
+})
+
+describe('stateRepo（崩溃恢复）', () => {
+  it('saveActive / loadActive 往返', () => {
+    expect(stateRepo.loadActive(db)).toBeNull()
+    stateRepo.saveActive(db, { status: 'focusing', endsAt: 1234567890 })
+    expect(stateRepo.loadActive(db)).toEqual({ status: 'focusing', endsAt: 1234567890 })
+  })
+
+  it('saveActive(null) 清空活动状态', () => {
+    stateRepo.saveActive(db, { status: 'focusing' })
+    stateRepo.saveActive(db, null)
+    expect(stateRepo.loadActive(db)).toBeNull()
+  })
+})
