@@ -1,5 +1,4 @@
 import { inSleepWindow, parseHHmm, SNOOZE_LIMIT } from '../../shared/sleep'
-import { log } from '../logger'
 
 export interface SleepGuardDeps {
   getSettings: () => { sleepGuard: { enabled: boolean; start: string; end: string } }
@@ -7,6 +6,8 @@ export interface SleepGuardDeps {
   hideShield: () => void
   /** 可注入时钟（毫秒）；默认 Date.now */
   now?: () => number
+  /** 可注入日志（避免测试链路拉进 electron） */
+  log?: { info: (msg: string) => void }
 }
 
 /**
@@ -65,7 +66,7 @@ export class SleepGuardService {
 
     this.shown = true
     this.fns.showSleepShield()
-    log.info('[sleep-guard] 熄灯提醒展示')
+    this.fns.log?.info('[sleep-guard] 熄灯提醒展示')
   }
 
   /** 「再学一会儿」：隐藏并限时贪睡 */
@@ -79,7 +80,7 @@ export class SleepGuardService {
     }
     this.snoozeUntilMs = this.now() + minutes * 60_000
     this.fns.hideShield()
-    log.info(`[sleep-guard] 贪睡 ${minutes} 分钟（第 ${this.snoozeCount} 次）`)
+    this.fns.log?.info(`[sleep-guard] 贪睡 ${minutes} 分钟（第 ${this.snoozeCount} 次）`)
   }
 
   /** 「睡了」：今天不再打扰 */
@@ -88,6 +89,6 @@ export class SleepGuardService {
     this.dismissedDayKey = dayKey
     this.snoozeUntilMs = 0
     this.fns.hideShield()
-    log.info('[sleep-guard] 晚安，今天不再打扰')
+    this.fns.log?.info('[sleep-guard] 晚安，今天不再打扰')
   }
 }

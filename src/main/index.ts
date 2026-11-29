@@ -185,7 +185,8 @@ async function main(): Promise<void> {
   const sleepGuard = new SleepGuardService({
     getSettings: () => settings,
     showSleepShield: () => windows.showShield('__sleep__'),
-    hideShield: () => windows.hideShield()
+    hideShield: () => windows.hideShield(),
+    log
   })
   const sleepGuardTimer = setInterval(() => {
     sleepGuard.tick(nowMinutes(), localDayKey())
