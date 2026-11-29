@@ -12,6 +12,7 @@
           <div class="bt">🧘 <b>拉伸</b><span>肩颈手腕转一转</span></div>
         </div>
         <button class="btn" @click="skip">跳过休息</button>
+        <AmbientBar style="margin-top: 12px" />
       </div>
     </div>
 
@@ -45,6 +46,7 @@
         </select>
       </div>
       <div class="hint" v-if="snapshot?.discipline === 'strict'">严格模式：专注中不可暂停，坚持住！</div>
+      <AmbientBar style="margin-top: 10px" />
     </div>
 
     <!-- ========== 空闲：配置 + 确认卡 ========== -->
@@ -153,6 +155,7 @@ import { api } from '../api'
 import { clock } from '../../../shared/stats'
 import type { Task } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
+import AmbientBar from '../components/AmbientBar.vue'
 
 const store = useAppStore()
 const snapshot = computed(() => store.snapshot)
