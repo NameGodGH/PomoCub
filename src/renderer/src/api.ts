@@ -56,6 +56,8 @@ export const api = {
   /* 分心 */
   setPassword: (pw: string | null) => window.pc.invoke<AppSettings>('pc:settings:set-password', pw),
   verifyPassword: (pw: string) => window.pc.invoke<boolean>('pc:settings:verify-password', pw),
+  sleepSnooze: (minutes: number) => window.pc.invoke<void>('pc:sleep:snooze', minutes),
+  sleepDismiss: () => window.pc.invoke<void>('pc:sleep:dismiss'),
   examReport: (fromIso: string, toIso: string) =>
     window.pc.invoke<import('../../shared/exam').ExamReport>('pc:exam:report', { fromIso, toIso }),
   distractionsToday: () => window.pc.invoke<DistractionRecord[]>('pc:distractions:today'),

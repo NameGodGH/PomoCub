@@ -81,6 +81,16 @@
 
     <!-- 关于 -->
     <section class="card">
+      <h3>🌙 就寝锁</h3>
+      <p class="hint">到点后全屏轻提醒「该睡觉了」，可以贪睡几次。小熊不会锁你的电脑，只负责提醒。</p>
+      <label class="check"><input type="checkbox" v-model="sgEnabled" @change="saveSleep" /> 启用就寝锁</label>
+      <div class="rows">
+        <label>开始 <input type="time" v-model="sgStart" @change="saveSleep" /></label>
+        <label>结束 <input type="time" v-model="sgEnd" @change="saveSleep" /></label>
+      </div>
+    </section>
+
+    <section class="card">
       <h3>🔐 自律密码</h3>
       <p class="hint">给自己设一把小锁：想放弃番茄时需要先输密码。防的是三分钟的冲动，不是你。</p>
       <template v-if="!hasPw">
@@ -252,6 +262,17 @@ async function testForeground(): Promise<void> {
 async function exportBackup(): Promise<void> {
   const r = await api.backupExport()
   if (r.ok) store.say('cheer', `备份已导出到 ${r.path}`)
+}
+
+// ---------- 就寝锁 ----------
+const sgEnabled = ref(store.settings.sleepGuard?.enabled ?? false)
+const sgStart = ref(store.settings.sleepGuard?.start ?? '22:30')
+const sgEnd = ref(store.settings.sleepGuard?.end ?? '06:30')
+
+async function saveSleep(): Promise<void> {
+  store.settings = await api.patchSettings({
+    sleepGuard: { enabled: sgEnabled.value, start: sgStart.value || '22:30', end: sgEnd.value || '06:30' }
+  })
 }
 
 // ---------- 自律密码 ----------

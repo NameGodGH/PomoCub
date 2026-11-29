@@ -11,6 +11,7 @@ import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo,
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
+import { localDayKey } from '../shared/types'
 import type { AppSettings, StartPayload } from '../shared/types'
 import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
 import { log } from './logger'
@@ -31,6 +32,8 @@ export interface IpcContext {
   onSettingsChanged: (s: AppSettings) => void
   /** 检查更新（index.ts 提供；manual=true 跳过 opt-in 判断） */
   checkUpdate: (manual: boolean) => Promise<UpdateCheckResult>
+  /** 就寝锁（主进程装配后注入） */
+  sleepGuard: { snooze: (minutes: number, dayKey: string) => void; dismissToday: (dayKey: string) => void }
 }
 
 export type { StartPayload }
@@ -65,6 +68,14 @@ export function registerIpc(ctx: IpcContext): void {
   )
 
   /* ---------- 模拟考考纪 ---------- */
+  ipcMain.handle('pc:sleep:snooze', (_e, minutes: unknown) => {
+    const m = Math.max(1, Math.min(60, typeof minutes === 'number' ? Math.round(minutes) : 10))
+    ctx.sleepGuard.snooze(m, localDayKey())
+  })
+  ipcMain.handle('pc:sleep:dismiss', () => {
+    ctx.sleepGuard.dismissToday(localDayKey())
+  })
+
   ipcMain.handle('pc:exam:report', (_e, p: unknown): ExamReport => {
     const o = (p ?? {}) as { fromIso?: unknown; toIso?: unknown }
     if (typeof o.fromIso !== 'string' || typeof o.toIso !== 'string') return emptyExamReport()

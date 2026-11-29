@@ -164,6 +164,8 @@ export interface AppSettings {
   autoLaunch: boolean
   /** opt-in：仅查询新版本，不自动下载 */
   checkUpdates: boolean
+  /** 就寝锁配置 */
+  sleepGuard: SleepGuardConfig
   theme: 'auto' | 'light' | 'dark'
   onboardingDone: boolean
   /* 科目 → 学习软件自动放行 */
@@ -194,6 +196,20 @@ export const BUILTIN_BLACKLIST: string[] = [
 ]
 
 /** 系统与中性进程：永不监测（任务栏/桌面/输入法/系统 UI） */
+export interface SleepGuardConfig {
+  enabled: boolean
+  /** HH:mm 起始（就寝时间） */
+  start: string
+  /** HH:mm 结束（起床时间） */
+  end: string
+}
+
+export const DEFAULT_SLEEP_GUARD: SleepGuardConfig = {
+  enabled: false,
+  start: '22:30',
+  end: '06:30'
+}
+
 export const NEUTRAL_PROCESSES: string[] = [
   'explorer.exe', 'searchapp.exe', 'searchhost.exe', 'startmenuexperiencehost.exe',
   'shellexperiencehost.exe', 'applicationframehost.exe', 'textinputhost.exe',
@@ -304,6 +320,7 @@ export function defaultSettings(): AppSettings {
     floatPosition: null,
     autoLaunch: false,
     checkUpdates: false,
+    sleepGuard: { ...DEFAULT_SLEEP_GUARD },
     theme: 'auto',
     onboardingDone: false,
     subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP }

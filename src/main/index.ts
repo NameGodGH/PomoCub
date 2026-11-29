@@ -10,6 +10,8 @@ import { distractionsRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/re
 import { createSqliteStore } from './store.sqlite'
 import { PomodoroEngine } from './services/pomodoro.service'
 import { MonitorService } from './services/monitor.service'
+import { SleepGuardService } from './services/sleep-guard.service'
+import { nowMinutes } from '../shared/sleep'
 import { TrayService } from './services/tray.service'
 import { HotkeyService } from './services/hotkey.service'
 import { WindowManager } from './windows'
@@ -179,6 +181,17 @@ async function main(): Promise<void> {
   hotkey.registerAll()
 
   /* ---------- IPC ---------- */
+/* ---------- 就寝锁 ---------- */
+  const sleepGuard = new SleepGuardService({
+    getSettings: () => settings,
+    showSleepShield: () => windows.showShield('__sleep__'),
+    hideShield: () => windows.hideShield()
+  })
+  const sleepGuardTimer = setInterval(() => {
+    sleepGuard.tick(nowMinutes(), localDayKey())
+  }, 60_000)
+  sleepGuardTimer.unref()
+
   registerIpc({
     db: getDb(),
     engine,
@@ -190,6 +203,7 @@ async function main(): Promise<void> {
       settingsRepo.save(getDb(), settings)
       return settings
     },
+    sleepGuard,
     onSettingsChanged: (s) => {
       windows.setSettings(s)
       tray.setGaokaoDate(s.gaokaoDate)
@@ -209,6 +223,7 @@ async function main(): Promise<void> {
   /* ---------- 恢复 + 驱动 ---------- */
   engine.restore()
   monitor.start(1000)
+
   tickTimer = setInterval(() => engine.tick(), 1000)
   /* ---------- 检查更新（opt-in：设置开启才查；发现新版用小熊气泡提醒一次） ---------- */
   const runUpdateCheck = (manual: boolean): Promise<UpdateCheckResult> => {

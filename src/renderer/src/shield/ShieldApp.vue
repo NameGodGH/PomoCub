@@ -2,6 +2,16 @@
   <div class="shield">
     <div class="shield-card">
       <BearAvatar mood="doubt" :size="120" />
+      <template v-if="isSleep">
+        <h1>🌙 该和今天说晚安了</h1>
+        <p class="detect">已经 {{ clock(nowSec) }} 啦。卷子明天还在，眼睛和大脑今晚要下班。</p>
+        <div class="cf-foot" style="justify-content: center; margin-top: 18px">
+          <button class="back" @click="snooze">再学 10 分钟 🌙</button>
+          <button class="back" style="background: rgba(255,255,255,0.12)" @click="goodnight">睡了，晚安 ✨</button>
+        </div>
+        <p class="note">小熊不锁你的电脑，只是想提醒你：休息也是一种学习策略。</p>
+      </template>
+      <template v-else>
       <h1>先回到任务上吧！</h1>
       <p class="detect">小熊发现你想打开 <b>{{ processName }}</b></p>
 
@@ -20,12 +30,13 @@
       <button class="back" @click="back">返回专注 ✊</button>
 
       <p class="note">选择坚持使用也没有关系，小熊会如实记录一次「强行分心」——<br />不指责，但求真实。明天再拦住它一次。</p>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api, onPcEvent } from '../api'
 import { clock } from '../../../shared/stats'
 import type { PomodoroSnapshot } from '../../../shared/types'
@@ -33,11 +44,23 @@ import BearAvatar from '../components/BearAvatar.vue'
 
 const snapshot = ref<PomodoroSnapshot | null>(null)
 const processName = ref('')
+// ---------- 就寝锁特判（主进程用哨兵进程名 __sleep__ 区分） ----------
+const isSleep = computed(() => processName.value === '__sleep__')
+const nowSec = ref(0)
+
+async function snooze(): Promise<void> {
+  await api.sleepSnooze(10)
+}
+
+async function goodnight(): Promise<void> {
+  await api.sleepDismiss()
+}
 
 onMounted(async () => {
   // 从 #shield?p=xxx 读取进程名
   const m = /p=([^&]+)/.exec(window.location.hash)
   processName.value = m ? decodeURIComponent(m[1]).replace(/\.exe$/i, '') : ''
+  nowSec.value = Math.floor(Date.now() / 1000)
   snapshot.value = await api.snapshot()
   onPcEvent((e) => {
     if (e.type === 'snapshot') snapshot.value = e.data as PomodoroSnapshot
