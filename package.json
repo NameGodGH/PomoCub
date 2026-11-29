@@ -14,7 +14,8 @@
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
     "test": "vitest run",
     "gen:icons": "node scripts/gen-icons.mjs",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "lint": "eslint src"
   },
   "dependencies": {
     "electron-log": "^5.2.4",
@@ -23,15 +24,18 @@
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-vue": "^5.1.4",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
+    "eslint": "^10.16.0",
     "pinia": "^2.2.6",
     "typescript": "^5.6.3",
     "vite": "^5.4.10",
     "vitest": "^2.1.5",
     "vue": "^3.5.13",
+    "vue-eslint-parser": "^10.4.2",
     "vue-tsc": "^2.1.10"
   }
 }

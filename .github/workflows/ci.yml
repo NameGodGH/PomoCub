@@ -1,0 +1,41 @@
+# 小熊蕃茄 CI：每次 push / PR 自动跑四道门
+#
+# 为什么 ubuntu 就够：
+#   - 单元测试不依赖 Win32（monitor 测试注入假 FFI，db 测试用 wasm SQLite）
+#   - typecheck / lint / electron-vite build 均为平台无关
+#   - 打包 exe（electron-builder）不在 CI 里，发版时本机跑 npm run dist
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # 编译不需要 electron 二进制（约 100MB），跳过下载加速 CI
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 架构护栏（违禁 import 检查）
+        run: npm run lint
+
+      - name: 类型检查
+        run: npm run typecheck
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 构建
+        run: npm run build
