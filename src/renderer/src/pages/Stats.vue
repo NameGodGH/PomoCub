@@ -66,6 +66,20 @@
       <span class="tag">最长单次专注 {{ humanDuration(rec.longestFocusSec) }}</span>
       <span class="tag">单日最多 {{ rec.maxPomodorosInDay }} 个番茄</span>
     </div>
+
+    <!-- 日报 / 周报 -->
+    <div class="card block report">
+      <div class="sec-head">
+        <h3>📝 {{ reportTab === 'day' ? '今日日报' : '本周周报' }}</h3>
+        <div class="report-actions">
+          <button class="btn small" :class="{ primary: reportTab === 'day' }" @click="reportTab = 'day'">日报</button>
+          <button class="btn small" :class="{ primary: reportTab === 'week' }" @click="reportTab = 'week'">周报</button>
+          <button class="btn small" @click="copyReport">📋 复制文本</button>
+        </div>
+      </div>
+      <pre class="report-text">{{ reportText }}</pre>
+      <p class="hint">小熊写的回顾，可以复制到日记本。数据只在你的电脑上。</p>
+    </div>
   </div>
 </template>
 
@@ -74,6 +88,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
+import { buildDailyReport, formatDailyReport, buildWeeklyReport, formatWeeklyReport } from '../../../shared/report'
 import type { DistractionRecord } from '../../../shared/types'
 
 const store = useAppStore()
@@ -83,6 +98,40 @@ const dist = ref<Array<{ subjectId: number | null; seconds: number; count: numbe
 const trend = ref<Array<{ dayKey: string; seconds: number; count: number; abandoned: number }>>([])
 const dists = ref<DistractionRecord[]>([])
 const rec = ref({ longestFocusSec: 0, maxPomodorosInDay: 0 })
+
+// ---------- 日报 / 周报 ----------
+const reportTab = ref<'day' | 'week'>('day')
+
+const dailyReport = computed(() =>
+  buildDailyReport({
+    dayKey: new Date().toISOString().slice(0, 10),
+    summary: {
+      focusCount: s.value.focusCount,
+      focusSeconds: s.value.focusSeconds,
+      abandonCount: s.value.abandonCount,
+      wanderCount: s.value.wanderCount,
+      wanderSeconds: s.value.wanderSeconds,
+      forcedCount: s.value.forcedCount,
+      taskDone: store.todayTasks.filter((t) => t.status === 'done').length,
+      taskTotal: store.todayTasks.length
+    },
+    subjects: dist.value.map((d) => ({ name: subjName(d.subjectId), seconds: d.seconds, count: d.count })),
+    distractions: dists.value
+  })
+)
+
+const weeklyReport = computed(() =>
+  buildWeeklyReport({ dayKeys: trend.value.map((t) => t.dayKey), trend: trend.value })
+)
+
+const reportText = computed(() =>
+  reportTab.value === 'day' ? formatDailyReport(dailyReport.value) : formatWeeklyReport(weeklyReport.value)
+)
+
+async function copyReport(): Promise<void> {
+  await navigator.clipboard.writeText(reportText.value)
+  store.say('cheer', '报告已复制，去写日记吧 📖')
+}
 
 const s = computed(() => summary.value)
 
@@ -319,5 +368,16 @@ onMounted(refresh)
   margin-top: 8px;
   font-size: 12px;
   color: var(--text-2);
+}
+.report-text {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.9;
+  margin: 8px 0 0;
+}
+.report-actions {
+  display: flex;
+  gap: 6px;
 }
 </style>

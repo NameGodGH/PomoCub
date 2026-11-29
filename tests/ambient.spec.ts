@@ -5,7 +5,7 @@ import {
   loadAmbientPrefs,
   saveAmbientPrefs,
   DEFAULT_AMBIENT_PREFS,
-} from '../src/renderer/src/services/ambient'
+} from '../src/renderer/src/services/ambient-core'
 
 function memStorage(): { get: Map<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } {
   const get = new Map<string, string>()
