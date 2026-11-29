@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.1.4-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.2.0-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊蕃茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -29,6 +29,11 @@
 | 🪟 **桌面级交互** | 双模式悬浮窗（计时/计划速览、半透明、点击穿透不挡网课）、托盘常驻、任务栏进度、全局快捷键 |
 | 💬 **励志名言** | 今日页 50 条名言库，每 30 分钟轮换一条 |
 | 🔒 **隐私承诺** | 窗口监测仅记录「进程名 + 时间」，不截屏、不记录输入、不联网上传；全部数据只存本机 |
+| 🎵 **白噪音**（v0.2.0） | 专注/休息时可播雨声、白噪、粉噪、棕噪；程序化合成不联网，音量随你调 |
+| 📖 **日报周报**（v0.2.0） | 小熊写的每日/每周回顾，一键复制去写日记；只陈述事实，不评判 |
+| 🔐 **自律密码**（v0.2.0） | 想放弃番茄得先输密码——防的是三分钟的冲动，不是你 |
+| 📝 **模拟考**（v0.2.0） | 45/60/90/120 分钟整卷模拟，强制严格档，考完弹考纪卡 |
+| 🌙 **就寝锁**（v0.2.0） | 到点全屏轻提醒该睡觉了，可贪睡 3 次；小熊不锁电脑，只搭提醒的台子 |
 
 ## 📥 下载与运行
 
@@ -60,7 +65,7 @@ npm run dev      # 开发模式（热重载）
 
 ```bash
 npm run dev        # 开发（HMR）
-npm test           # 单元测试（vitest，状态机 + 统计纯函数）
+npm test           # 单元测试（vitest，112 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
 npm run dist       # 打包便携版 exe（dist/小熊蕃茄便携版-x.y.z.exe）
@@ -72,7 +77,8 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 ## 🗺️ 路线图
 
 - [x] MVP：番茄三模式 / 待办与科目 / 两档防分心 / 小熊陪伴 / 基础统计 / 悬浮窗与托盘
-- [ ] V1.x：网站拦截（hosts/浏览器扩展）、定时锁机、自律密码、模拟考试模式、白噪音、日报周报
+- [x] V1.x（v0.2.0 已交付）：白噪音 🎵、日报周报 📖、自律密码 🔐、模拟考 📝、就寝锁 🌙（定时锁机的温和版）
+- [ ] V1.x 进行中：网站拦截（一期域名统计已完成预研，见 docs/预研-网站拦截.md）
 - [ ] V2.x：习惯打卡、艾宾浩斯复习建议、主题装扮、桌面宠物
 - 完整规划见 [小熊蕃茄功能设计-V1.0.md](./小熊蕃茄功能设计-V1.0.md)
 
@@ -105,7 +111,7 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🪟 **Desktop-native** — dual-mode floating widget (timer / today's plan, translucent, click-through for online classes), tray, taskbar progress, global hotkeys
 - 🔒 **Privacy** — window monitoring records only *process name + timestamp*. No screenshots, no keystrokes, no network upload.
 
-**Download** — grab `小熊蕃茄便携版-0.1.4.exe` from the [`release/`](./release) folder or the Releases page, double-click and go (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.2.0.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) and double-click to runeases page, double-click and go (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
