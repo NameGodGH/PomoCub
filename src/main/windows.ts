@@ -1,7 +1,7 @@
 /**
  * 小熊蕃茄 —— 窗口管理（主窗 / 悬浮窗 / 强拦截遮挡层 / 快速捕捉）
  */
-import { BrowserWindow, screen, shell } from 'electron'
+import { BrowserWindow, Menu, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { AppSettings } from '../shared/types'
@@ -25,6 +25,18 @@ function rendererUrl(hash?: string): string {
   }
   const file = join(__dirname, '../renderer/index.html')
   return hash ? `file://${file}#${hash}` : `file://${file}`
+}
+
+/**
+ * 右键菜单：选中文本→复制；输入框→粘贴/全选（配合全局 user-select: text）
+ */
+function attachContextMenu(win: BrowserWindow): void {
+  win.webContents.on('context-menu', (_e, params) => {
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (params.selectionText) items.push({ role: 'copy', label: '复制' })
+    if (params.isEditable) items.push({ role: 'paste', label: '粘贴' }, { role: 'selectAll', label: '全选' })
+    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window: win })
+  })
 }
 
 function iconPath(): string | null {
@@ -84,6 +96,7 @@ export class WindowManager {
       return { action: 'deny' }
     })
     void win.loadURL(rendererUrl())
+    attachContextMenu(win)
     this.main = win
     return win
   }
@@ -133,6 +146,7 @@ export class WindowManager {
       this.onFloatMoved(x, y)
     })
     void win.loadURL(rendererUrl('float'))
+    attachContextMenu(win)
     this.float = win
     return win
   }
@@ -187,6 +201,7 @@ export class WindowManager {
       if (!win.isDestroyed()) win.close()
     })
     void win.loadURL(rendererUrl(mode === 'note' ? 'quickadd-note' : 'quickadd'))
+    attachContextMenu(win)
     this.quickadd = win
   }
 
@@ -223,6 +238,7 @@ export class WindowManager {
       win.on('ready-to-show', () => win.show())
       win.setFullScreen(true)
       void win.loadURL(rendererUrl(`shield?p=${encodeURIComponent(processName)}`))
+      attachContextMenu(win)
       this.shields.push(win)
     }
   }

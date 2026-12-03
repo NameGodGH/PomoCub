@@ -52,7 +52,7 @@ body {
     sans-serif;
   color: var(--text);
   background: var(--bg);
-  user-select: none;
+  user-select: text; /* 全局文字可选中复制，交互控件单独豁免 */
 }
 
 #app {
@@ -65,6 +65,7 @@ button {
   border: none;
   background: none;
   color: inherit;
+  user-select: none; /* 按钮点击不出选区 */
 }
 
 input,
