@@ -58,6 +58,16 @@ async function evaluate(expression) {
   return r.result.value
 }
 
+/** 轮询等待页面表达式为真（默认 8 秒）——机器负载高时固定 sleep 不可靠 */
+async function waitFor(expression, timeoutMs = 8000) {
+  const start = Date.now()
+  for (;;) {
+    try { if (await evaluate(expression)) return true } catch { /* page navigating */ }
+    if (Date.now() - start > timeoutMs) return false
+    await sleep(150)
+  }
+}
+
 async function findPage(retries = 40) {
   for (let i = 0; i < retries; i++) {
     try {
@@ -77,6 +87,9 @@ async function findPage(retries = 40) {
 let sharedDataDir = null // 两轮（功能 + 跨启动持久化）共用同一隔离库
 
 async function launchApp() {
+  // 防串扰：先清场——残留实例（上一轮或手动调试）会占用 CDP 端口，导致新实例起不来、旧实例被误测
+  try { execSync('taskkill /f /t /im "小熊蕃茄.exe"', { stdio: 'ignore' }) } catch { /* none */ }
+  await sleep(1500)
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE // 空字符串仍视为已设置，必须删除
   const dataDir = sharedDataDir ?? mkdtempSync(join(tmpdir(), 'pomocub-verify-'))
@@ -146,7 +159,7 @@ async function runPhase(label, isFirstRun) {
 
       // 2. 设置页渲染
       await evaluate(`[...document.querySelectorAll('.nav-item')][5].click()`)
-      await sleep(900)
+      await waitFor(`!!document.querySelector('.page.settings .about')`)
       const settingsOk = await evaluate(`
         (() => {
           const page = document.querySelector('.page.settings')
@@ -175,7 +188,7 @@ async function runPhase(label, isFirstRun) {
 
       // 4. 许愿上墙（真实 UI 操作：小熊页输入 → 点按钮）
       await evaluate(`[...document.querySelectorAll('.nav-item')][3].click()`)
-      await sleep(700)
+      await waitFor(`!!document.querySelector('.wish input')`)
       const wishOk = await evaluate(`
         (async () => {
           const input = document.querySelector('.wish input')
@@ -187,8 +200,12 @@ async function runPhase(label, isFirstRun) {
           const btn = [...document.querySelectorAll('.wish button')].find(b => b.textContent.includes('贴上墙'))
           if (!btn) return { ok: false, why: 'button not found' }
           btn.click()
-          await new Promise(r => setTimeout(r, 900))
-          const cur = document.querySelector('.wish-current')
+          let cur = null
+          for (let i = 0; i < 40; i++) {
+            cur = document.querySelector('.wish-current')
+            if (cur && cur.innerText.includes('浙江大学')) break
+            await new Promise(r => setTimeout(r, 200))
+          }
           const s = await window.pc.invoke('pc:settings:get')
           return {
             ok: !!cur && cur.innerText.includes('浙江大学') && s.dreamSchool === '浙江大学',
@@ -201,7 +218,7 @@ async function runPhase(label, isFirstRun) {
       // 4.5 任务创建（完整复现用户操作：选科目/优先级/拦截/重复/预估 → 添加）
       await evaluate(`window.pc.invoke('pc:subjects:create', ${JSON.stringify({ name: '数学', color: '#4C7EE8' })})`)
       await evaluate(`[...document.querySelectorAll('.nav-item')][1].click()`)
-      await sleep(700)
+      await waitFor(`!!document.querySelector('.nt-title')`)
       const taskOk = await evaluate(`
         (async () => {
           const input = document.querySelector('.nt-title')
@@ -249,7 +266,7 @@ async function runPhase(label, isFirstRun) {
       await evaluate(`window.pc.invoke('pc:settings:patch', ${JSON.stringify({ extraExamName: '浙江首考', extraExamDate: '2027-01-08' })})`)
       await sleep(700)
       await evaluate(`[...document.querySelectorAll('.nav-item')][0].click()`)
-      await sleep(900)
+      await waitFor(`!!document.querySelector('.countdown.extra')`)
       const extraOk = await evaluate(`
         (() => {
           const card = document.querySelector('.countdown.extra')
@@ -292,8 +309,7 @@ async function runPhase(label, isFirstRun) {
       // 重启后设置页仍非空白
       await closeOnboardingIfNeeded()
       await evaluate(`[...document.querySelectorAll('.nav-item')][5].click()`)
-      await sleep(900)
-      const notBlank = await evaluate(`!!document.querySelector('.page.settings .about')`)
+      const notBlank = await waitFor(`!!document.querySelector('.page.settings .about')`)
       check('重启后设置页渲染正常', notBlank)
     }
   } finally {

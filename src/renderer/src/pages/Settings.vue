@@ -57,8 +57,10 @@
       </div>
 
       <div class="fg-test">
-        <button class="btn small" @click="testForeground">🔍 检测当前前台软件</button>
-        <span v-if="fg" class="tag">{{ fg.processName }}（{{ fg.windowTitle.slice(0, 40) }}）</span>
+        <button class="btn small" @click="pickForeign" :disabled="sampling > 0">📥 拾取刚才的窗口</button>
+        <button class="btn small" @click="sampleIn" :disabled="sampling > 0">⏱ {{ sampling > 0 ? sampling + ' 秒后采样…' : '5 秒后采样' }}</button>
+        <span v-if="fg" class="tag">{{ fg.processName }}（{{ fg.windowTitle.slice(0, 40) }}）<template v-if="fgAgo"> · {{ fgAgo }}</template></span>
+        <span v-else-if="fgEmpty" class="hint">小熊启动后还没捕捉到其他窗口，试试 5 秒倒计时采样</span>
       </div>
 
       <div class="decl">
@@ -174,6 +176,10 @@ import type { AppSettings, ForegroundInfo } from '../../../shared/types'
 
 const store = useAppStore()
 const fg = ref<ForegroundInfo | null>(null)
+const fgAgo = ref('')
+const fgEmpty = ref(false)
+const sampling = ref(0)
+let sampleTimer: ReturnType<typeof setInterval> | null = null
 const pcVersion = ref('')
 const savedTip = ref(0)
 const savedVisible = ref(false)
@@ -255,8 +261,40 @@ async function syncList(): Promise<void> {
   f.neutral = s.neutral
 }
 
+/** 拾取最近一次监测到的非自身前台窗口（点按钮时你正看着小熊，采自己没意义） */
+async function pickForeign(): Promise<void> {
+  const r = await api.lastForeign()
+  fg.value = r.info
+  fgAgo.value = r.at ? agoText(r.at) : ''
+  fgEmpty.value = !r.info
+}
+
+/** 5 秒倒计时后实时采样：切到目标窗口等着即可 */
+function sampleIn(): void {
+  sampling.value = 5
+  fgEmpty.value = false
+  sampleTimer = setInterval(() => {
+    sampling.value--
+    if (sampling.value <= 0 && sampleTimer) {
+      clearInterval(sampleTimer)
+      sampleTimer = null
+      void testForeground()
+    }
+  }, 1000)
+}
+
+function agoText(iso: string): string {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (s < 5) return '刚刚'
+  if (s < 60) return s + ' 秒前'
+  if (s < 3600) return Math.round(s / 60) + ' 分钟前'
+  return Math.round(s / 3600) + ' 小时前'
+}
+
 async function testForeground(): Promise<void> {
   fg.value = await api.foregroundNow()
+  fgAgo.value = '刚刚采样'
+  fgEmpty.value = false
 }
 
 async function exportBackup(): Promise<void> {

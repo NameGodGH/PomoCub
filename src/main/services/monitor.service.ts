@@ -47,6 +47,8 @@ export class MonitorService {
   private awayId: number | null = null
   private awayStart = 0
   private lastForeground: ForegroundInfo | null = null
+  /** 最近一次非自身前台窗口（设置页「拾取刚才的窗口」数据源） */
+  private lastForeign: { info: ForegroundInfo; at: string } | null = null
   private lastTickAt = 0
   private selfProcess = basename(process.execPath).toLowerCase()
   /** FFI 函数组；测试注入假实现以脱离 user32.dll 依赖 */
@@ -108,12 +110,17 @@ export class MonitorService {
     if (!fg) return
     this.lastForeground = fg
 
+    const name = fg.processName
+    // 非自身前台 → 记录「最近外来窗口」，供设置页拾取白/黑名单进程名（无论 active 与否）
+    if (name !== this.selfProcess && name !== 'electron.exe') {
+      this.lastForeign = { info: fg, at: new Date(now).toISOString() }
+    }
+
     if (!active) {
       this.closeWander(dt)
       return
     }
 
-    const name = fg.processName
     if (name === this.selfProcess || name === 'electron.exe') {
       this.closeWander(dt)
       return
@@ -190,6 +197,12 @@ export class MonitorService {
   /** 立即取一次前台信息（供 UI 调试白名单配置） */
   getForegroundNow(): ForegroundInfo | null {
     return this.foreground()
+  }
+
+  /** 最近一次监测到的非自身前台窗口（时间戳为监测采样时刻） */
+  getLastForeignForeground(): { info: ForegroundInfo | null; at: string | null } {
+    if (!this.lastForeign) return { info: null, at: null }
+    return { info: this.lastForeign.info, at: this.lastForeign.at }
   }
 
   private foreground(): ForegroundInfo | null {

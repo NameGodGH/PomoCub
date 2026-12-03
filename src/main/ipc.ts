@@ -221,6 +221,7 @@ export function registerIpc(ctx: IpcContext): void {
     distractionsRepo.markFalsePositive(db, p.id, p.flag)
   })
   ipcMain.handle('pc:monitor:foreground', () => monitor.getForegroundNow())
+  ipcMain.handle('pc:monitor:foreign-foreground', () => monitor.getLastForeignForeground())
 
   /* ---------- 名单管理 ---------- */
   ipcMain.handle('pc:list:edit', (_e, p: { list: 'blacklist' | 'whitelist' | 'neutral'; add?: string; remove?: string }) => {

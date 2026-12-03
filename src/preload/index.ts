@@ -38,6 +38,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:distractions:by-pomodoro',
   'pc:distractions:mark-fp',
   'pc:monitor:foreground',
+  'pc:monitor:foreign-foreground',
   'pc:list:edit',
   'pc:stats:today',
   'pc:stats:subject',

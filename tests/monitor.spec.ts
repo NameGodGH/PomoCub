@@ -357,3 +357,72 @@ describe('豁免与健壮性', () => {
     m.stop()
   })
 })
+
+describe('最近外来窗口（设置页「拾取刚才的窗口」数据源）', () => {
+  let fns: FakeFns
+
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  function make(d: ReturnType<typeof memDeps>) {
+    return new MonitorService(d.deps, fns)
+  }
+
+  it('初始为空：{ info: null, at: null }', () => {
+    fns = fakeFns(null)
+    const d = memDeps()
+    const m = make(d)
+    expect(m.getLastForeignForeground()).toEqual({ info: null, at: null })
+  })
+
+  it('非自身前台 → 更新 info 与采样时刻', () => {
+    fns = fakeFns('chrome.exe')
+    const d = memDeps()
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000)
+
+    const r = m.getLastForeignForeground()
+    expect(r.info?.processName).toBe('chrome.exe')
+    expect(typeof r.at).toBe('string')
+    expect(r.at).not.toBeNull()
+    m.stop()
+  })
+
+  it('切回自身（electron.exe）→ 保留上一次外来窗口，不覆盖', () => {
+    fns = fakeFns('chrome.exe')
+    const d = memDeps()
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000)
+    fns.setForeground('electron.exe')
+    vi.advanceTimersByTime(1000)
+
+    expect(m.getLastForeignForeground().info?.processName).toBe('chrome.exe')
+    m.stop()
+  })
+
+  it('监测非活跃（暂停/休息）期间外来窗口仍更新', () => {
+    fns = fakeFns('game.exe')
+    const d = memDeps({ active: false })
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000)
+
+    expect(m.getLastForeignForeground().info?.processName).toBe('game.exe')
+    m.stop()
+  })
+
+  it('前台采样失败（hwnd=0）→ 不覆盖已有外来窗口', () => {
+    fns = fakeFns('chrome.exe')
+    const d = memDeps()
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000)
+    fns.setForeground(null)
+    vi.advanceTimersByTime(1000)
+
+    expect(m.getLastForeignForeground().info?.processName).toBe('chrome.exe')
+    m.stop()
+  })
+})

@@ -66,6 +66,8 @@ export const api = {
   markFalsePositive: (id: number, flag: boolean) =>
     window.pc.invoke<void>('pc:distractions:mark-fp', { id, flag }),
   foregroundNow: () => window.pc.invoke<ForegroundInfo | null>('pc:monitor:foreground'),
+  /** 最近一次非自身前台窗口（设置页「拾取刚才的窗口」） */
+  lastForeign: () => window.pc.invoke<{ info: ForegroundInfo | null; at: string | null }>('pc:monitor:foreign-foreground'),
 
   /* 名单 */
   editList: (list: 'blacklist' | 'whitelist' | 'neutral', add?: string, remove?: string) =>
