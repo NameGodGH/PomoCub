@@ -73,10 +73,10 @@
     <section class="card">
       <h3>🎓 高考</h3>
       <div class="rows">
-        <label>高考日期 <input type="date" v-model="f.gaokaoDate" @change="save" /></label>
-        <label>目标大学 <input v-model="f.dreamSchool" placeholder="选填" @change="save" /></label>
-        <label>自定义考试名 <input v-model="f.extraExamName" placeholder="如：浙江首考" @change="save" /></label>
-        <label>考试日期 <input type="date" v-model="f.extraExamDate" @change="save" /></label>
+        <label>高考日期 <input type="date" v-model="f.gaokaoDate" /></label>
+        <label>目标大学 <input v-model="f.dreamSchool" placeholder="选填" /></label>
+        <label>自定义考试名 <input v-model="f.extraExamName" placeholder="如：浙江首考" /></label>
+        <label>考试日期 <input type="date" v-model="f.extraExamDate" /></label>
         <p class="hint" v-if="f.extraExamName || f.extraExamDate">填好后，今日页会在高考倒计时旁边再显示一块「距离该考试还有 N 天」。</p>
       </div>
     </section>
@@ -169,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import type { AppSettings, ForegroundInfo } from '../../../shared/types'
@@ -194,7 +194,7 @@ watch(
   { deep: false }
 )
 
-// 任意修改 → 防抖自动保存（不再依赖 @change，数字框/滑块不失焦也会保存）
+// 任意修改 → 防抖自动保存（不再依赖 @change；日期控件翻日历会连发 change，必须只走本通道）
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 watch(
   f,
@@ -208,10 +208,19 @@ watch(
       savedVisible.value = true
       if (tipTimer) clearTimeout(tipTimer)
       tipTimer = setTimeout(() => (savedVisible.value = false), 2000)
-    }, 400)
+    }, 800) // 800ms：盖住原生 date 输入翻日历时的连发 change（每页一改值），停稳才落库
   },
   { deep: true }
 )
+
+// 组件卸载时取消挂起的防抖保存：否则离开页面后 timer 仍会用旧表单快照全量覆盖
+// settings，把期间其他入口（如小熊页「贴上墙」）刚保存的字段清掉（真实数据丢失 bug）
+onBeforeUnmount(() => {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+})
 
 function toRawClone(o: AppSettings): AppSettings {
   return JSON.parse(JSON.stringify(o)) as AppSettings
