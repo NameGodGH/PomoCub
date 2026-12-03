@@ -22,10 +22,21 @@ includeSubNodeModules: true
 
 win:
   target:
+    - target: nsis
+      arch:
+        - x64
     - target: portable
       arch:
         - x64
   icon: assets/icon-256.png
+
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 小熊蕃茄
+  artifactName: 小熊蕃茄安装版-${version}.exe
 
 portable:
   artifactName: 小熊蕃茄便携版-${version}.exe

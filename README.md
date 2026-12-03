@@ -37,13 +37,18 @@
 
 ## 📥 下载与运行
 
-**方式一：便携版（推荐，零安装）**
+**方式一：安装版（推荐）**
 
-- 本仓库 [`release/`](./release) 目录内附最新便携版：`小熊蕃茄便携版-0.1.4.exe`
-- 也可到 **Releases** 页面下载：双击即用，数据保存在 `C:\Users\<你>\AppData\Roaming\pomocub`
+- 到 **Releases** 页面下载 `小熊蕃茄安装版-x.y.z.exe`，双击安装到本机用户目录，自动创建桌面与开始菜单快捷方式
+- 数据保存在 `C:\Users\<你>\AppData\Roaming\pomocub`，卸载不清数据
+
+**方式二：便携版（免安装）**
+
+- Releases 页面下载 `小熊蕃茄便携版-x.y.z.exe`，双击即用
+- ⚠️ 便携版每次启动需现场解压约 285MB 到临时目录，若杀毒软件实时扫描导致解压失败（报 ENOENT/package.json），请重试一次或将小熊加入杀软白名单；受此影响更推荐安装版
 - 系统要求：Windows 10 1809+ / Windows 11（x64）
 
-**方式二：从源码运行**
+**方式三：从源码运行**
 
 ```bash
 git clone https://github.com/<你的用户名>/PomoCub.git
@@ -68,7 +73,7 @@ npm run dev        # 开发（HMR）
 npm test           # 单元测试（vitest，112 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
-npm run dist       # 打包便携版 exe（dist/小熊蕃茄便携版-x.y.z.exe）
+npm run dist       # 打包双轨 exe（dist/小熊蕃茄安装版-x.y.z.exe + 小熊蕃茄便携版-x.y.z.exe）
 node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不碰真实数据；发版前必跑）
 ```
 
@@ -111,7 +116,7 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🪟 **Desktop-native** — dual-mode floating widget (timer / today's plan, translucent, click-through for online classes), tray, taskbar progress, global hotkeys
 - 🔒 **Privacy** — window monitoring records only *process name + timestamp*. No screenshots, no keystrokes, no network upload.
 
-**Download** — grab `PomoCub-0.2.0.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) and double-click to runeases page, double-click and go (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.2.1-Setup.exe` (installer, recommended) or `PomoCub-0.2.1-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
