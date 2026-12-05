@@ -193,9 +193,9 @@ body {
   width: 100vw;
   height: 100vh;
   background: var(--card);
-  border-radius: 16px;
+  border-radius: 18px;
   border: 1px solid var(--border);
-  box-shadow: 0 8px 30px rgba(70, 45, 25, 0.25);
+  box-shadow: 0 12px 40px rgba(70, 45, 25, 0.28);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -216,7 +216,7 @@ body {
   flex-direction: column;
   gap: 2px;
   padding: 7px 12px;
-  background: var(--primary);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 86%, #fff), var(--primary));
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -264,6 +264,7 @@ body {
   background: rgba(82, 160, 84, 0.25);
   color: #52a054;
   font-weight: 600;
+  box-shadow: 0 0 8px rgba(82, 160, 84, 0.3);
 }
 
 .f-timer {
@@ -282,6 +283,7 @@ body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+  text-shadow: 0 2px 10px rgba(255, 107, 87, 0.16);
 }
 
 .f-clock.paused {
@@ -391,7 +393,7 @@ body {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
   z-index: 10;
   display: flex;
   flex-direction: column;

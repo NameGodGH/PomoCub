@@ -276,6 +276,32 @@ onMounted(refreshSummary)
   padding: 20px 24px;
   position: relative;
   overflow: hidden;
+  border-color: transparent;
+}
+
+/* 卡片里的两团柔光装饰 */
+.countdown::before,
+.countdown::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.countdown::before {
+  right: -50px;
+  top: -70px;
+  width: 200px;
+  height: 200px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.countdown::after {
+  left: -36px;
+  bottom: -80px;
+  width: 150px;
+  height: 150px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .cd-left {
@@ -284,8 +310,9 @@ onMounted(refreshSummary)
 }
 
 .cd-num {
-  font-size: 64px;
+  font-size: 66px;
   font-weight: 800;
+  line-height: 1;
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
   font-variant-numeric: tabular-nums;
 }
@@ -315,9 +342,12 @@ onMounted(refreshSummary)
 
 .cd-stat {
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   display: inline-flex;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
 }
 
@@ -326,6 +356,8 @@ onMounted(refreshSummary)
   right: 20px;
   bottom: -8px;
   opacity: 0.95;
+  z-index: 1;
+  animation: bob 4s ease-in-out infinite;
 }
 
 .tl-head {
@@ -362,7 +394,8 @@ onMounted(refreshSummary)
   align-items: center;
   gap: 14px;
   padding: 18px 58px 18px 20px;
-  background: var(--card-2);
+  background: linear-gradient(135deg, var(--card-2), var(--card));
+  overflow: hidden;
 }
 
 .q-mark {
@@ -401,10 +434,12 @@ onMounted(refreshSummary)
   font-size: 16px;
   opacity: 0.55;
   padding: 6px;
+  transition: transform 0.35s ease, opacity 0.15s ease;
 }
 
 .q-refresh:hover {
   opacity: 1;
+  transform: translateY(-50%) rotate(180deg);
 }
 
 .q-tip {
@@ -425,8 +460,15 @@ onMounted(refreshSummary)
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 6px;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
   border-bottom: 1px dashed var(--border);
+  transition: background 0.15s ease;
+}
+
+.task-row:hover {
+  background: var(--bg-soft);
 }
 
 .task-row:last-child {
@@ -447,11 +489,17 @@ onMounted(refreshSummary)
   font-size: 13px;
   line-height: 1;
   flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.check:hover {
+  border-color: var(--green);
 }
 
 .check.checked {
   background: var(--green);
   border-color: var(--green);
+  animation: popIn 0.25s ease;
 }
 
 .tr-main {
@@ -482,6 +530,7 @@ onMounted(refreshSummary)
   position: fixed;
   inset: 0;
   background: rgba(60, 44, 32, 0.35);
+  backdrop-filter: blur(3px);
   z-index: 400;
   display: flex;
   align-items: center;
@@ -566,6 +615,7 @@ onMounted(refreshSummary)
   height: 100%;
   background: linear-gradient(90deg, #e85d4c, #f0907f);
   border-radius: 5px;
+  box-shadow: 0 0 10px rgba(232, 93, 76, 0.45);
   transition: width 0.4s ease;
 }
 

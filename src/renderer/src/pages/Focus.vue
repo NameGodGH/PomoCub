@@ -388,15 +388,28 @@ onUnmounted(holdCancel)
   border-radius: 14px;
   border: 1.5px solid var(--border);
   background: var(--card-2);
+  transition: all 0.18s ease;
+}
+
+.mode:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+  box-shadow: var(--shadow-sm);
 }
 
 .mode.sel {
   border-color: var(--primary);
   background: var(--primary-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent), var(--shadow-sm);
 }
 
 .mode-icon {
   font-size: 26px;
+  transition: transform 0.18s ease;
+}
+
+.mode.sel .mode-icon {
+  transform: scale(1.12);
 }
 
 .mode b {
@@ -471,6 +484,7 @@ onUnmounted(holdCancel)
   font-size: 12px;
   background: var(--primary-soft);
   color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
   border-radius: 999px;
   padding: 4px 14px;
   font-weight: 700;
@@ -482,11 +496,16 @@ onUnmounted(holdCancel)
   font-variant-numeric: tabular-nums;
   letter-spacing: 2px;
   color: var(--text);
-  text-shadow: 0 6px 30px rgba(255, 107, 87, 0.25);
+  text-shadow:
+    0 4px 16px rgba(255, 107, 87, 0.22),
+    0 1px 2px rgba(74, 59, 50, 0.06);
+  animation: breathe 4s ease-in-out infinite;
 }
 
 .big-clock.paused {
   color: var(--text-2);
+  animation: none;
+  text-shadow: none;
 }
 
 .focus-task {
@@ -528,6 +547,7 @@ onUnmounted(holdCancel)
   align-items: center;
   gap: 12px;
   padding: 28px;
+  background: linear-gradient(165deg, var(--card) 55%, color-mix(in srgb, var(--green) 7%, var(--card)));
 }
 
 .break-card h2 {
@@ -539,6 +559,7 @@ onUnmounted(holdCancel)
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--green);
+  text-shadow: 0 3px 14px rgba(82, 160, 84, 0.25);
 }
 
 .break-tips {
@@ -550,12 +571,19 @@ onUnmounted(holdCancel)
 .bt {
   flex: 1;
   background: var(--card-2);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   border-radius: 12px;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bt:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
 }
 
 .bt b {
@@ -571,6 +599,7 @@ onUnmounted(holdCancel)
   position: fixed;
   inset: 0;
   background: rgba(60, 44, 32, 0.4);
+  backdrop-filter: blur(3px);
   z-index: 400;
   display: flex;
   align-items: center;

@@ -143,9 +143,10 @@ onMounted(async () => {
 }
 
 .sidebar {
-  width: 190px;
+  width: 198px;
   flex-shrink: 0;
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  backdrop-filter: blur(10px);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -160,7 +161,15 @@ onMounted(async () => {
 }
 
 .logo-bear {
-  font-size: 30px;
+  font-size: 26px;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
 }
 
 .logo-text {
@@ -187,6 +196,7 @@ onMounted(async () => {
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -195,25 +205,48 @@ onMounted(async () => {
   font-size: 14px;
   color: var(--text-2);
   font-weight: 500;
-  transition: all 0.15s;
+  transition: all 0.15s ease;
   text-align: left;
 }
 
 .nav-item:hover {
   background: var(--bg-soft);
   color: var(--text);
+  transform: translateX(2px);
 }
 
 .nav-item.active {
-  background: var(--primary-soft);
+  background: linear-gradient(90deg, var(--primary-soft), color-mix(in srgb, var(--primary-soft) 30%, transparent));
   color: var(--primary);
   font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3.5px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--primary);
 }
 
 .nav-icon {
   font-size: 17px;
   width: 22px;
   text-align: center;
+  transition: transform 0.15s ease;
+}
+
+.nav-item:hover .nav-icon {
+  transform: scale(1.15);
+}
+
+.mini-bear {
+  animation: bob 4s ease-in-out infinite;
 }
 
 .sidebar-foot {
@@ -227,7 +260,11 @@ onMounted(async () => {
 
 .gaokao-chip {
   font-size: 12px;
-  color: var(--text-2);
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-weight: 600;
 }
 
 .gaokao-chip b {
@@ -248,9 +285,11 @@ onMounted(async () => {
   right: 24px;
   bottom: 24px;
   max-width: 340px;
-  background: var(--card);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  border-left-width: 3px;
+  box-shadow: var(--shadow-lg);
   border-radius: 16px 16px 4px 16px;
   padding: 12px 16px;
   font-size: 13px;
@@ -260,6 +299,19 @@ onMounted(async () => {
 
 .bubble.remind {
   border-color: var(--primary);
+  border-left-color: var(--primary);
+}
+
+.bubble.cheer {
+  border-left-color: var(--green);
+}
+
+.bubble.comfort {
+  border-left-color: var(--blue);
+}
+
+.bubble.away-ask {
+  border-left-color: var(--accent);
 }
 
 .bubble-icon {

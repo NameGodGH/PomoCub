@@ -10,6 +10,7 @@
   --text: #4a3b32;
   --text-2: #8a7a6d;
   --primary: #ff6b57;
+  --primary-deep: #f2543f;
   --primary-soft: #ffe3dd;
   --accent: #ffb65c;
   --green: #52a054;
@@ -17,7 +18,9 @@
   --purple: #8e5ac8;
   --danger: #e04b3a;
   --border: #eadfd2;
+  --shadow-sm: 0 2px 8px rgba(90, 60, 40, 0.06);
   --shadow: 0 6px 24px rgba(90, 60, 40, 0.08);
+  --shadow-lg: 0 16px 48px rgba(90, 60, 40, 0.16);
   --radius: 16px;
 }
 
@@ -29,10 +32,13 @@
   --text: #f0e7dc;
   --text-2: #a89a8c;
   --primary: #ff7a66;
+  --primary-deep: #f2604e;
   --primary-soft: #4a2f29;
   --accent: #ffc06e;
   --border: #413a30;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -47,16 +53,31 @@ body {
   font-family:
     'Microsoft YaHei UI',
     'Microsoft YaHei',
+    'PingFang SC',
+    'HarmonyOS Sans SC',
     -apple-system,
     'Segoe UI',
     sans-serif;
   color: var(--text);
-  background: var(--bg);
+  /* 暖色氛围底：两团极淡的光晕，深浅主题都成立 */
+  background:
+    radial-gradient(1100px 520px at 88% -10%, rgba(255, 107, 87, 0.07), transparent 62%),
+    radial-gradient(900px 520px at -8% 108%, rgba(255, 182, 92, 0.08), transparent 58%),
+    var(--bg);
+  background-attachment: fixed;
   user-select: text; /* 全局文字可选中复制，交互控件单独豁免 */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 #app {
   height: 100%;
+}
+
+/* 选中文本也走品牌色 */
+::selection {
+  background: var(--primary-soft);
+  color: var(--text);
 }
 
 button {
@@ -66,6 +87,13 @@ button {
   background: none;
   color: inherit;
   user-select: none; /* 按钮点击不出选区 */
+}
+
+/* 键盘可达性：Tab 聚焦时给清晰的焦点圈 */
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
 input,
@@ -79,12 +107,20 @@ textarea {
   padding: 7px 10px;
   font-size: 13px;
   outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: color-mix(in srgb, var(--primary) 28%, var(--border));
 }
 
 input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 /* ---------- 通用按钮 ---------- */
@@ -105,12 +141,26 @@ textarea:focus {
 .btn:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow);
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: var(--shadow-sm);
 }
 
 .btn.primary {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 88%, #fff), var(--primary));
+  border-color: transparent;
   color: #fff;
+  box-shadow: 0 3px 12px rgba(255, 107, 87, 0.32);
+}
+
+.btn.primary:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 80%, #fff), var(--primary));
+  box-shadow: 0 6px 18px rgba(255, 107, 87, 0.42);
+  border-color: transparent;
+  filter: brightness(1.03);
 }
 
 .btn.ghost {
@@ -119,28 +169,41 @@ textarea:focus {
   color: var(--text-2);
 }
 
+.btn.ghost:hover {
+  background: var(--bg-soft);
+  border-color: transparent;
+}
+
 .btn.danger {
   color: var(--danger);
+}
+
+.btn.danger:hover {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
 }
 
 .btn.small {
   padding: 4px 10px;
   font-size: 12px;
-  border-radius: 8px;
+  border-radius: 9px;
 }
 
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
+  filter: none;
 }
 
 /* ---------- 卡片 ---------- */
 .card {
   background: var(--card);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-sm);
   padding: 16px;
+  animation: cardIn 0.35s cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
 
 /* ---------- 布局 ---------- */
@@ -152,20 +215,35 @@ textarea:focus {
 
 .page-title {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.5px;
   margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* 标题前的小暖条，让每页多一分生气 */
+.page-title::before {
+  content: '';
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--primary), var(--accent));
+  flex-shrink: 0;
 }
 
 /* ---------- 标签 ---------- */
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   background: var(--bg-soft);
   color: var(--text-2);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
 
 .dot {
@@ -173,17 +251,26 @@ textarea:focus {
   height: 8px;
   border-radius: 50%;
   display: inline-block;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
 }
 
 /* ---------- 滚动条 ---------- */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: color-mix(in srgb, var(--border) 85%, var(--text-2));
   border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-2);
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-track {
@@ -209,6 +296,29 @@ textarea:focus {
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+/* 卡片入场：轻轻浮上来 */
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 专注时钟的呼吸感 */
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.015);
   }
 }
 
