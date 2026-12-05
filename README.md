@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.2.4-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.2.5-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊蕃茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -38,6 +38,10 @@
 | ☕ **休息提醒**（v0.2.4） | 护眼 20-20-20 / 喝水 / 站立三档，间隔可调；休息中的番茄不提醒 |
 | 🎯 **每日专注目标**（v0.2.4） | 今日页进度条 + 悬浮窗头部 🍅x/y + 托盘进度，达成时小熊冒泡庆祝 |
 | 📤 **数据导出**（v0.2.4） | 一键导出番茄记录 / 任务清单 / 分心记录三段 CSV（UTF-8 BOM，Excel 直接打开不乱码） |
+| 🎯 **科目周目标**（v0.2.5） | 给重点科目定每周番茄数，统计页看进度条，周一自动重开；没达标不焦虑，达标有 🎉 |
+| 📦 **数据备份 / 恢复**（v0.2.5） | 一键导出 JSON 全量备份（科目/任务/番茄/走神/速记/设置），换机或误删一键还原 |
+| ⏱️ **估时校准**（v0.2.5） | 对比任务预估与实际用时，「实际 ÷ 预估」告诉你该排紧还是排松 |
+| 🖼️ **专注分享卡**（v0.2.5） | 一键生成专属学习成就海报，复制到聊天或保存均可 |
 
 ## 📥 下载与运行
 
@@ -89,6 +93,7 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 - [x] V1.x（v0.2.0 已交付）：白噪音 🎵、日报周报 📖、自律密码 🔐、模拟考 📝、就寝锁 🌙（定时锁机的温和版）
 - [x] v0.2.1–v0.2.3：悬浮窗 hover 点击穿透改版（托盘开关）、检查更新（默认关）、安装版/便携版双轨
 - [x] V1.x（v0.2.4 已交付）：打卡日历 🗓️、成就徽章 🎖️、休息提醒 ☕、每日专注目标 🎯、数据导出 📤
+- [x] V1.x（v0.2.5 已交付）：科目周目标 🎯、数据备份/恢复 📦、估时校准 ⏱️、专注分享卡 🖼️、休眠提醒限流 😴
 - [ ] V1.x 进行中：网站拦截（一期域名统计已完成预研，见 docs/预研-网站拦截.md）
 - [ ] V2.x：艾宾浩斯复习建议、主题装扮、桌面宠物
 - 完整规划见 [小熊蕃茄功能设计-V1.0.md](./小熊蕃茄功能设计-V1.0.md)
@@ -123,8 +128,9 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🔒 **Privacy** — window monitoring records only *process name + timestamp*. No screenshots, no keystrokes, no network upload.
 
 - 🗓️ **New in v0.2.4** — check-in calendar with streaks, 12 achievement badges, eye/water/stretch rest reminders, daily focus goal (today page + floating widget + tray), one-click CSV export.
+- 🎯 **New in v0.2.5** — per-subject weekly goals, full JSON backup & restore, task-estimate calibration, shareable focus achievement card, sleep-resume reminder throttling.
 
-**Download** — grab `PomoCub-0.2.4-Setup.exe` (installer, recommended) or `PomoCub-0.2.4-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.2.5-Setup.exe` (installer, recommended) or `PomoCub-0.2.5-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
