@@ -49,6 +49,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:backup:export',
   'pc:float:position',
   'pc:float:toggle',
+  'pc:float:set-click-through',
   'pc:shield:back',
   'pc:window:show-main',
   'pc:app:version',

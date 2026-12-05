@@ -18,6 +18,7 @@ export const api = {
   getSettings: () => window.pc.invoke<AppSettings>('pc:settings:get'),
   patchSettings: (patch: Partial<AppSettings>) =>
     window.pc.invoke<AppSettings>('pc:settings:patch', patch),
+  setFloatClickThrough: (on: boolean) => window.pc.invoke<void>('pc:float:set-click-through', on),
 
   /* 科目 */
   listSubjects: () => window.pc.invoke<Subject[]>('pc:subjects:list'),

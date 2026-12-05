@@ -13,6 +13,7 @@ export interface TrayActions {
   startOrPause(): void
   openQuickAdd(): void
   quit(): void
+  toggleFloatClickThrough(): void
 }
 
 export class TrayService {
@@ -20,6 +21,7 @@ export class TrayService {
   private lastSnapshot: PomodoroSnapshot | null = null
   private gaokaoDate = ''
   private floatVisible = true
+  private floatClickThrough = false
 
   constructor(private actions: TrayActions) {}
 
@@ -47,6 +49,11 @@ export class TrayService {
 
   setFloatVisible(v: boolean): void {
     this.floatVisible = v
+    this.rebuildMenu()
+  }
+
+  setClickThroughActive(v: boolean): void {
+    this.floatClickThrough = v
     this.rebuildMenu()
   }
 
@@ -92,6 +99,12 @@ export class TrayService {
       {
         label: this.floatVisible ? '隐藏悬浮窗' : '显示悬浮窗',
         click: () => this.actions.toggleFloat(!this.floatVisible)
+      },
+      {
+        label: this.floatClickThrough
+          ? '悬浮窗点击穿透：已开启（点击关闭）'
+          : '悬浮窗点击穿透：已关闭（点击开启）',
+        click: () => this.actions.toggleFloatClickThrough()
       },
       { label: '打开主界面', click: () => this.actions.showMain() },
       { type: 'separator' },

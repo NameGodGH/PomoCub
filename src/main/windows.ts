@@ -137,6 +137,8 @@ export class WindowManager {
       const display = screen.getPrimaryDisplay()
       win.setPosition(display.workArea.x + display.workArea.width - 268, display.workArea.y + 16, false)
     }
+    // 初始按设置应用点击穿透（此前只在改设置时应用，启动时不生效）
+    if (s?.floatClickThrough) win.setIgnoreMouseEvents(true, { forward: true })
     win.on('ready-to-show', () => {
       if (this.settings?.floatEnabled !== false) win.show()
     })

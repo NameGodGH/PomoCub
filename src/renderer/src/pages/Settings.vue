@@ -138,7 +138,7 @@
         </label>
         <label class="chk">
           <input type="checkbox" v-model="f.floatClickThrough" @change="save" />
-          点击穿透（网课时计划条不挡课件；开启后在托盘菜单恢复操作）
+          点击穿透（鼠标移到悬浮窗上即可操作，移开自动恢复穿透；网课不挡课件。也可在托盘菜单开关）
         </label>
       </div>
     </section>

@@ -167,10 +167,20 @@ async function main(): Promise<void> {
     },
     startOrPause: () => toggleStartPause(),
     openQuickAdd: () => windows.quickAdd('task'),
-    quit: () => quitApp()
+    quit: () => quitApp(),
+    toggleFloatClickThrough: () => {
+      const next = !settings.floatClickThrough
+      settings = { ...settings, floatClickThrough: next }
+      settingsRepo.save(getDb(), settings)
+      windows.setSettings(settings)
+      windows.setFloatClickThrough(next)
+      tray.setClickThroughActive(next)
+      windows.broadcast('settings-changed', settings)
+    }
   })
   tray.init(settings.gaokaoDate)
   tray.setFloatVisible(settings.floatEnabled)
+  tray.setClickThroughActive(settings.floatClickThrough === true)
 
   hotkey = new HotkeyService({
     onToggle: () => toggleStartPause(),
@@ -208,6 +218,7 @@ async function main(): Promise<void> {
     onSettingsChanged: (s) => {
       windows.setSettings(s)
       tray.setGaokaoDate(s.gaokaoDate)
+      tray.setClickThroughActive(s.floatClickThrough === true)
       windows.broadcast('settings-changed', s)
     },
     checkUpdate: (manual) => runUpdateCheck(manual)

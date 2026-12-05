@@ -58,6 +58,11 @@ export function registerIpc(ctx: IpcContext): void {
     return next
   })
 
+  // 悬浮窗动态穿透：renderer 鼠标移入/移出时切换（只影响运行时，不改设置）
+  ipcMain.handle('pc:float:set-click-through', (_e, on: unknown) => {
+    windows.setFloatClickThrough(Boolean(on))
+  })
+
   /* ---------- 自律密码 ---------- */
   ipcMain.handle('pc:settings:set-password', (_e, pw: unknown) => {
     const hash = hashPassword(typeof pw === 'string' ? pw : '')

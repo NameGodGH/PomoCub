@@ -3,7 +3,7 @@
     class="float"
     :style="{ opacity: hovered ? 1 : settings.floatOpacity }"
     @mouseenter="hovered = true"
-    @mouseleave="hovered = false"
+    @mouseleave="onCtPointerLeave"
     @contextmenu.prevent="menu = !menu"
   >
     <!-- 右键小菜单 -->
@@ -61,15 +61,16 @@
     </div>
 
     <!-- 底部提示（点击穿透开启时） -->
-    <div v-if="settings.floatClickThrough" class="f-ct-tip no-drag">已开启点击穿透（设置页可关闭）</div>
+    <div v-if="settings.floatClickThrough" class="f-ct-tip no-drag">已开启点击穿透：鼠标移上来即可操作</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, onPcEvent } from '../api'
 import { clock } from '../../../shared/stats'
 import { daysUntilGaokao, defaultSettings } from '../../../shared/types'
+import { resolveClickThroughMode } from '../../../shared/float-clickthrough'
 import type { AppSettings, PomodoroSnapshot, Task } from '../../../shared/types'
 
 const settings = ref<AppSettings>(defaultSettings())
@@ -78,6 +79,51 @@ const todayTasks = ref<Task[]>([])
 const hovered = ref(false)
 const menu = ref(false)
 const forceMode = ref<'auto' | 'timer' | 'plan'>('auto')
+
+/* ---- 点击穿透：开启后默认穿透（不挡课件），鼠标移到悬浮窗上自动恢复可点，移开自动穿透 ---- */
+const ctMode = ref<'interactive' | 'passthrough'>('interactive')
+let ctThrottle: number | null = null
+
+function applyCtIgnore(): void {
+  void api.setFloatClickThrough(ctMode.value === 'passthrough')
+}
+
+function onCtPointerMove(): void {
+  if (settings.value.floatClickThrough !== true) return
+  if (ctThrottle !== null) return
+  ctThrottle = window.setTimeout(() => {
+    ctThrottle = null
+  }, 150)
+  if (ctMode.value === 'interactive') return
+  ctMode.value = resolveClickThroughMode('pointer-move')
+  hovered.value = true
+  applyCtIgnore()
+}
+
+function onCtPointerLeave(): void {
+  hovered.value = false
+  if (settings.value.floatClickThrough !== true) return
+  if (ctMode.value === 'passthrough') return
+  ctMode.value = resolveClickThroughMode('pointer-leave')
+  applyCtIgnore()
+}
+
+watch(
+  () => settings.value.floatClickThrough,
+  (on) => {
+    ctMode.value = resolveClickThroughMode(on ? 'feature-on' : 'feature-off')
+    applyCtIgnore()
+  }
+)
+
+onMounted(() => {
+  document.addEventListener('mousemove', onCtPointerMove)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousemove', onCtPointerMove)
+  if (ctThrottle !== null) clearTimeout(ctThrottle)
+})
 
 const days = computed(() => {
   try {
