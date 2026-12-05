@@ -1,6 +1,7 @@
 /**
  * 小熊蕃茄 —— 窗口管理（主窗 / 悬浮窗 / 强拦截遮挡层 / 快速捕捉）
  */
+import type { RestRemindPayload } from '../shared/rest-reminder'
 import { BrowserWindow, Menu, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -13,6 +14,7 @@ export type BroadcastEvent =
   | { type: 'settings-changed'; data: AppSettings }
   | { type: 'tasks-changed'; data?: unknown }
   | { type: 'note-added'; data: { content: string } }
+  | { type: 'rest-remind'; data: RestRemindPayload }
   | { type: 'quickadd-done'; data?: unknown }
 
 const PRELOAD = join(__dirname, '../preload/index.js')

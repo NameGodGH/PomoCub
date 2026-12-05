@@ -3,6 +3,7 @@
  */
 import { defineStore } from 'pinia'
 import { api, onPcEvent } from '../api'
+import type { RestRemindPayload } from '../../../shared/rest-reminder'
 import type { AppSettings, PomodoroSnapshot, Subject, Task } from '../../../shared/types'
 import { defaultSettings } from '../../../shared/types'
 
@@ -22,6 +23,7 @@ export const useAppStore = defineStore('app', {
     bubble: null as BearBubble | null,
     bubbleTimer: 0 as ReturnType<typeof setTimeout> | 0,
     lastSnapshotState: 'idle' as string,
+    prevCompletedToday: null as number | null,
     shieldProcess: '' as string
   }),
 
@@ -108,6 +110,15 @@ export const useAppStore = defineStore('app', {
               this.playChime('break-end')
             }
             this.lastSnapshotState = s.state
+            /* 每日目标达成庆祝（只庆祝一次：跨过阈值沿） */
+            const goal = this.settings.dailyGoalPomodoros ?? 0
+            if (goal > 0) {
+              const prev = this.prevCompletedToday
+              if (prev !== null && prev < goal && s.completedToday >= goal) {
+                this.say('cheer', `🎉 今日目标 ${goal} 个番茄达成！小熊为你鼓掌～`, 6000)
+              }
+              this.prevCompletedToday = s.completedToday
+            }
             break
           }
           case 'bear': {
@@ -129,6 +140,11 @@ export const useAppStore = defineStore('app', {
           case 'note-added': {
             const d = e.data as { content: string }
             this.say('info', `已速记：${d.content.slice(0, 24)}`)
+            break
+          }
+          case 'rest-remind': {
+            const d = e.data as RestRemindPayload
+            this.say('remind', d.message, 6000)
             break
           }
         }

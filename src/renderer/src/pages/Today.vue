@@ -34,6 +34,17 @@
       </div>
     </div>
 
+    <!-- 今日专注目标 -->
+    <div v-if="goal > 0" class="card goal-card">
+      <div class="goal-head">
+        <b>🎯 今日目标</b>
+        <span class="goal-num">{{ done }}/{{ goal }} 个番茄</span>
+        <span v-if="done >= goal" class="goal-done">达成！🎉</span>
+        <span v-else class="goal-left">还差 {{ goal - done }} 个</span>
+      </div>
+      <div class="goal-bar"><i :style="{ width: Math.min(100, (done / goal) * 100) + '%' }"></i></div>
+    </div>
+
     <!-- 今日待办 -->
     <div class="today-list card">
       <div class="tl-head">
@@ -134,6 +145,9 @@ const summary = ref<TodaySummary | null>(null)
 const intercepted = ref(0)
 const showManual = ref(false)
 const manual = ref({ taskId: null as number | null, minutes: 25, hoursAgo: 1 })
+
+const goal = computed(() => store.settings.dailyGoalPomodoros ?? 0)
+const done = computed(() => store.snapshot?.completedToday ?? summary.value?.focusCount ?? 0)
 
 const days = computed(() => {
   const d = new Date(store.settings.gaokaoDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()
@@ -511,4 +525,48 @@ onMounted(refreshSummary)
 .clock-hidden {
   display: none;
 }
+
+/* ---------- 今日目标 ---------- */
+.goal-card {
+  padding: 14px 18px;
+}
+
+.goal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.goal-num {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.goal-left {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.goal-done {
+  font-size: 13px;
+  color: #52a054;
+  font-weight: 600;
+}
+
+.goal-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(128, 128, 128, 0.15);
+  overflow: hidden;
+}
+
+.goal-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e85d4c, #f0907f);
+  border-radius: 5px;
+  transition: width 0.4s ease;
+}
+
 </style>

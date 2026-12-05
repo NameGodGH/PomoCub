@@ -20,6 +20,7 @@
         <span class="f-bear">🐻</span>
         <span class="f-title" v-if="mode === 'timer'">专注中</span>
         <span class="f-title" v-else>今日计划 {{ doneCount }}/{{ todayTasks.length }}</span>
+        <span class="f-goal" v-if="settings.dailyGoalPomodoros > 0" :class="{ hit: (snapshot?.completedToday ?? 0) >= settings.dailyGoalPomodoros }">🍅{{ snapshot?.completedToday ?? 0 }}/{{ settings.dailyGoalPomodoros }}</span>
         <span class="f-gaokao" v-if="days !== null">{{ days }}天</span>
       </div>
       <div v-if="settings.dreamSchool" class="f-dream drag" :title="settings.dreamSchool">
@@ -249,6 +250,20 @@ body {
   border-radius: 999px;
   padding: 1px 8px;
   font-size: 11px;
+}
+
+.f-goal {
+  font-size: 11px;
+  color: var(--text-2);
+  background: rgba(128, 128, 128, 0.14);
+  border-radius: 8px;
+  padding: 1px 7px;
+}
+
+.f-goal.hit {
+  background: rgba(82, 160, 84, 0.25);
+  color: #52a054;
+  font-weight: 600;
 }
 
 .f-timer {

@@ -286,6 +286,65 @@ async function runPhase(label, isFirstRun) {
       `)
       check('今日页励志名言显示（30 分钟轮换）', quoteOk.ok, quoteOk.why)
 
+      // v0.2.4：打卡日历数据通道（聚合 + streak + 12 成就定义）
+      const calOk = await evaluate(`
+        (async () => {
+          const r = await window.pc.invoke('pc:stats:calendar')
+          const ok = Array.isArray(r.days) && typeof r.streak === 'number' &&
+            Array.isArray(r.achievements) && r.achievements.length === 12 &&
+            r.achievements.every((a) => a.def && a.def.id && typeof a.progress === 'number')
+          return { ok, why: 'days=' + (r.days || []).length + ' achievements=' + (r.achievements || []).length }
+        })()
+      `)
+      check('打卡日历数据（days/streak/12 成就定义）', calOk.ok, calOk.why)
+
+      // v0.2.4：每日目标 → 今日页目标进度条（goal=3）
+      await evaluate(`window.pc.invoke('pc:settings:patch', { dailyGoalPomodoros: 3 })`)
+      await evaluate(`[...document.querySelectorAll('.nav-item')][0].click()`)
+      await waitFor(`!!document.querySelector('.goal-card')`)
+      const goalOk = await evaluate(`
+        (() => {
+          const card = document.querySelector('.goal-card')
+          if (!card) return { ok: false, why: 'goal card not rendered' }
+          const t = card.innerText
+          return { ok: t.includes('0/3'), why: t.slice(0, 50).replace(/\\n/g, ' ') }
+        })()
+      `)
+      check('每日目标进度条（goal=3 今日页渲染）', goalOk.ok, goalOk.why)
+
+      // v0.2.4：统计页打卡日历 + 成就墙渲染
+      await evaluate(`[...document.querySelectorAll('.nav-item')][4].click()`)
+      await waitFor(`!!document.querySelector('.cal-grid') && !!document.querySelector('.ach-grid')`)
+      const wallOk = await evaluate(`
+        (() => {
+          const cells = document.querySelectorAll('.cal-grid .cell').length
+          const items = document.querySelectorAll('.ach-grid .ach-item').length
+          return { ok: cells >= 28 && items === 12, why: 'cells=' + cells + ' achievements=' + items }
+        })()
+      `)
+      check('统计页打卡日历+成就墙（12 项）', wallOk.ok, wallOk.why)
+
+      // v0.2.4：设置页每日目标 + 休息提醒区块渲染 + 配置回读
+      await evaluate(`[...document.querySelectorAll('.nav-item')][5].click()`)
+      await waitFor(`!!document.querySelector('.page.settings')`)
+      const newSecOk = await evaluate(`
+        (() => {
+          const t = document.querySelector('.page.settings').innerText
+          return { ok: t.includes('每日专注目标') && t.includes('休息提醒') && t.includes('护眼'), why: '' }
+        })()
+      `)
+      check('设置页含「每日目标/休息提醒」区块', newSecOk.ok)
+
+      const restOk = await evaluate(`
+        (async () => {
+          const s = await window.pc.invoke('pc:settings:get')
+          await window.pc.invoke('pc:settings:patch', { restReminder: { ...s.restReminder, enabled: true } })
+          const back = await window.pc.invoke('pc:settings:get')
+          return { ok: back.restReminder && back.restReminder.enabled === true, why: '' }
+        })()
+      `)
+      check('休息提醒配置保存回读（enabled 置 true）', restOk.ok)
+
       // 5. 悬浮窗显示目标大学
       const floatOk = await evaluate(`
         (async () => {

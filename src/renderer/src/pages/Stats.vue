@@ -38,6 +38,60 @@
       </div>
     </div>
 
+    <!-- 打卡日历 -->
+    <div class="card block cal">
+      <div class="sec-head">
+        <h3>📅 打卡日历</h3>
+        <div class="cal-nav">
+          <span class="streak" :class="{ on: streak > 0 }">🔥 连续 {{ streak }} 天</span>
+          <button class="btn small" @click="prevMonth">‹</button>
+          <span class="cal-title">{{ viewYear }} 年 {{ viewMonth }} 月</span>
+          <button class="btn small" @click="nextMonth">›</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        <span class="dow" v-for="d in dows" :key="d">{{ d }}</span>
+        <template v-for="(c, i) in calCells" :key="i">
+          <div
+            v-if="c.key"
+            class="cell"
+            :class="['heat-' + c.heat, { today: c.key === todayKeyStr }]"
+            :title="cellTitle(c.key)"
+          >
+            <span>{{ c.day }}</span>
+          </div>
+          <div v-else class="cell blank"></div>
+        </template>
+      </div>
+      <div class="cal-legend">
+        <span>少</span>
+        <i class="lg heat-0"></i><i class="lg heat-1"></i><i class="lg heat-2"></i><i class="lg heat-3"></i><i class="lg heat-4"></i>
+        <span>多（专注分钟数）</span>
+      </div>
+      <p class="hint">完成 1 个番茄即打卡；颜色越深当天专注越久。断一天不清空历史，明天继续就好。</p>
+    </div>
+
+    <!-- 成就墙 -->
+    <div class="card block ach">
+      <div class="sec-head">
+        <h3>🎖️ 成就墙（{{ unlockedCount }}/{{ achievements.length }}）</h3>
+      </div>
+      <div class="ach-grid">
+        <div
+          v-for="a in achievements"
+          :key="a.def.id"
+          class="ach-item"
+          :class="{ locked: !a.unlocked }"
+          :title="a.def.desc"
+        >
+          <span class="ach-icon">{{ a.def.icon }}</span>
+          <b class="ach-name">{{ a.def.name }}</b>
+          <div class="ach-bar"><i :style="{ width: Math.round(a.progress * 100) + '%' }"></i></div>
+          <span class="ach-desc">{{ a.unlocked ? '已解锁 ✦' : a.def.desc }}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- 走神记录 + 误报标记 -->
     <div class="card block">
       <div class="sec-head">
@@ -62,7 +116,10 @@
 
     <!-- 个人纪录 -->
     <div class="card block records">
-      <h3>🏆 个人纪录</h3>
+      <div class="sec-head">
+        <h3>🏆 个人纪录</h3>
+        <button class="btn small" :disabled="exporting" @click="exportCsv">📊 导出全部数据（CSV）</button>
+      </div>
       <span class="tag">最长单次专注 {{ humanDuration(rec.longestFocusSec) }}</span>
       <span class="tag">单日最多 {{ rec.maxPomodorosInDay }} 个番茄</span>
     </div>
@@ -90,6 +147,9 @@ import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
 import { buildDailyReport, formatDailyReport, buildWeeklyReport, formatWeeklyReport } from '../../../shared/report'
 import type { DistractionRecord } from '../../../shared/types'
+import { firstWeekdayOfMonth, heatLevel, monthDayKeys } from '../../../shared/badges'
+import type { DayHeat } from '../../../shared/badges'
+import { localDayKey } from '../../../shared/types'
 
 const store = useAppStore()
 const summary = ref({ focusCount: 0, focusSeconds: 0, abandonCount: 0, wanderCount: 0, wanderSeconds: 0, forcedCount: 0 })
@@ -133,6 +193,71 @@ async function copyReport(): Promise<void> {
   store.say('cheer', '报告已复制，去写日记吧 📖')
 }
 
+// ---------- 打卡日历 / 成就墙 / 导出 ----------
+interface CalendarData {
+  days: Array<{ dayKey: string; count: number; seconds: number; abandoned: number }>
+  streak: number
+  achievements: Array<{
+    def: { id: string; icon: string; name: string; desc: string; goal: number; metric: string }
+    unlocked: boolean
+    progress: number
+  }>
+}
+
+const calendar = ref<CalendarData>({ days: [], streak: 0, achievements: [] })
+const viewYear = ref(new Date().getFullYear())
+const viewMonth = ref(new Date().getMonth() + 1)
+const todayKeyStr = localDayKey()
+const exporting = ref(false)
+
+const dows = ['日', '一', '二', '三', '四', '五', '六']
+
+const dayMap = computed(() => new Map(calendar.value.days.map((d) => [d.dayKey, d])))
+const streak = computed(() => calendar.value.streak)
+const achievements = computed(() => calendar.value.achievements)
+const unlockedCount = computed(() => achievements.value.filter((a) => a.unlocked).length)
+
+const calCells = computed<Array<{ day: number; key: string | null; heat: DayHeat }>>(() => {
+  const cells: Array<{ day: number; key: string | null; heat: DayHeat }> = []
+  const lead = firstWeekdayOfMonth(viewYear.value, viewMonth.value)
+  for (let i = 0; i < lead; i++) cells.push({ day: 0, key: null, heat: 0 })
+  for (const k of monthDayKeys(viewYear.value, viewMonth.value)) {
+    cells.push({ day: Number(k.slice(8)), key: k, heat: heatLevel(dayMap.value.get(k)) })
+  }
+  return cells
+})
+
+function cellTitle(key: string): string {
+  const d = dayMap.value.get(key)
+  if (!d || d.count === 0) return key + '：还没打卡'
+  return `${key}：${d.count} 个番茄 · ${humanDuration(d.seconds)}`
+}
+
+function prevMonth(): void {
+  if (viewMonth.value === 1) {
+    viewYear.value -= 1
+    viewMonth.value = 12
+  } else viewMonth.value -= 1
+}
+
+function nextMonth(): void {
+  if (viewMonth.value === 12) {
+    viewYear.value += 1
+    viewMonth.value = 1
+  } else viewMonth.value += 1
+}
+
+async function exportCsv(): Promise<void> {
+  exporting.value = true
+  try {
+    const r = await api.exportCsv()
+    if (r.ok) store.say('cheer', '数据已导出 📊 就在 ' + (r.path ?? '').split('\\').pop())
+    else store.say('info', '导出已取消')
+  } finally {
+    exporting.value = false
+  }
+}
+
 const s = computed(() => summary.value)
 
 const warnSubject = computed(() => {
@@ -170,11 +295,12 @@ async function markFp(d: DistractionRecord): Promise<void> {
 }
 
 async function refresh(): Promise<void> {
-  const [today, subj, tr, personal] = await Promise.all([
+  const [today, subj, tr, personal, cal] = await Promise.all([
     api.statsToday(),
     api.statsSubject(),
     api.statsTrend(7),
-    api.statsPersonal()
+    api.statsPersonal(),
+    api.statsCalendar()
   ])
   summary.value = today.summary
   intercepted.value = today.intercepted
@@ -182,6 +308,7 @@ async function refresh(): Promise<void> {
   trend.value = tr.trend
   dists.value = (await api.distractionsToday()).filter((d) => d.kind !== 'away' || d.durationSec >= 60)
   rec.value = personal
+  calendar.value = cal
 }
 
 onMounted(refresh)
@@ -380,4 +507,173 @@ onMounted(refresh)
   display: flex;
   gap: 6px;
 }
+
+/* ---------- 打卡日历 ---------- */
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.streak {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-right: auto;
+}
+
+.streak.on {
+  color: #e85d4c;
+  font-weight: 600;
+}
+
+.cal-title {
+  font-size: 13px;
+  min-width: 90px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.dow {
+  font-size: 12px;
+  color: var(--text-2);
+  text-align: center;
+  padding-bottom: 2px;
+}
+
+.cell {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.cell.blank {
+  visibility: hidden;
+}
+
+.cell.heat-0 {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.cell.heat-1 {
+  background: rgba(232, 93, 76, 0.28);
+}
+
+.cell.heat-2 {
+  background: rgba(232, 93, 76, 0.55);
+}
+
+.cell.heat-3 {
+  background: rgba(232, 93, 76, 0.8);
+  color: #fff;
+}
+
+.cell.heat-4 {
+  background: #e85d4c;
+  color: #fff;
+  font-weight: 600;
+}
+
+.cell.today {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+  margin-top: 10px;
+}
+
+.cal-legend .lg {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.cal-legend .lg.heat-0 {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.cal-legend .lg.heat-1 {
+  background: rgba(232, 93, 76, 0.28);
+}
+
+.cal-legend .lg.heat-2 {
+  background: rgba(232, 93, 76, 0.55);
+}
+
+.cal-legend .lg.heat-3 {
+  background: rgba(232, 93, 76, 0.8);
+}
+
+.cal-legend .lg.heat-4 {
+  background: #e85d4c;
+}
+
+/* ---------- 成就墙 ---------- */
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.ach-item {
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.ach-item.locked {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
+.ach-icon {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.ach-name {
+  font-size: 13px;
+}
+
+.ach-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.18);
+  overflow: hidden;
+}
+
+.ach-bar i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 3px;
+}
+
+.ach-desc {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
 </style>

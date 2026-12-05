@@ -90,6 +90,24 @@ export const api = {
     }>('pc:stats:trend', days),
   statsPersonal: () =>
     window.pc.invoke<{ longestFocusSec: number; maxPomodorosInDay: number }>('pc:stats:personal'),
+  statsCalendar: () =>
+    window.pc.invoke<{
+      days: Array<{ dayKey: string; count: number; seconds: number; abandoned: number }>
+      streak: number
+      stat: {
+        totalPomodoros: number
+        totalSeconds: number
+        currentStreak: number
+        maxPomodorosInDay: number
+        longestFocusSec: number
+      }
+      achievements: Array<{
+        def: { id: string; icon: string; name: string; desc: string; goal: number; metric: string }
+        unlocked: boolean
+        progress: number
+      }>
+    }>('pc:stats:calendar'),
+  exportCsv: () => window.pc.invoke<{ ok: boolean; path?: string; error?: string }>('pc:export:csv'),
 
   /* 补记 */
   addManual: (taskId: number | null, subjectId: number | null, minutes: number, startedAt: string) =>

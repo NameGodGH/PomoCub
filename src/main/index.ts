@@ -11,6 +11,7 @@ import { createSqliteStore } from './store.sqlite'
 import { PomodoroEngine } from './services/pomodoro.service'
 import { MonitorService } from './services/monitor.service'
 import { SleepGuardService } from './services/sleep-guard.service'
+import { RestReminderService } from './services/rest-reminder.service'
 import { nowMinutes } from '../shared/sleep'
 import { TrayService } from './services/tray.service'
 import { HotkeyService } from './services/hotkey.service'
@@ -33,6 +34,7 @@ let windows: WindowManager
 let engine: PomodoroEngine
 let monitor: MonitorService
 let tray: TrayService
+let restReminder: RestReminderService | null = null
 let hotkey: HotkeyService
 let tickTimer: ReturnType<typeof setInterval> | null = null
 let updateTimer: NodeJS.Timeout | null = null
@@ -179,6 +181,7 @@ async function main(): Promise<void> {
     }
   })
   tray.init(settings.gaokaoDate)
+  tray.setDailyGoal(settings.dailyGoalPomodoros)
   tray.setFloatVisible(settings.floatEnabled)
   tray.setClickThroughActive(settings.floatClickThrough === true)
 
@@ -203,6 +206,14 @@ async function main(): Promise<void> {
   }, 60_000)
   sleepGuardTimer.unref()
 
+  /* ---------- 休息提醒（护眼/喝水/站立，60s 调度；休息段不提醒） ---------- */
+  restReminder = new RestReminderService({
+    getConfig: () => settings.restReminder,
+    isResting: () => engine.currentState === 'break',
+    broadcast: (payload) => windows.broadcast('rest-remind', payload)
+  })
+  restReminder.apply(settings.restReminder)
+
   registerIpc({
     db: getDb(),
     engine,
@@ -219,6 +230,8 @@ async function main(): Promise<void> {
       windows.setSettings(s)
       tray.setGaokaoDate(s.gaokaoDate)
       tray.setClickThroughActive(s.floatClickThrough === true)
+      tray.setDailyGoal(s.dailyGoalPomodoros)
+      restReminder?.apply(s.restReminder)
       windows.broadcast('settings-changed', s)
     },
     checkUpdate: (manual) => runUpdateCheck(manual)

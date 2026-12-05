@@ -21,6 +21,8 @@ import { hashPassword, verifyPassword } from './services/password.service'
 import { emptyExamReport, type ExamReport } from '../shared/exam'
 import { latestFinishedBetween } from './db/repos'
 import { listByPomodoro } from './db/repos'
+import { aggregateDays, buildStat, computeStreak, evaluateAchievements } from '../shared/badges'
+import { distractionsToCsv, multiSectionCsv, pomodorosToCsv, tasksToCsv } from '../shared/export-csv'
 
 export interface IpcContext {
   db: DB
@@ -279,6 +281,40 @@ export function registerIpc(ctx: IpcContext): void {
 
   ipcMain.handle('pc:stats:records', (_e, limit = 50) => pomodorosRepo.listRecent(db, limit))
   ipcMain.handle('pc:stats:personal', () => pomodorosRepo.records(db))
+
+  /** 打卡日历 + 成就墙：全历史聚合（学生数据量小，聚合后很紧凑） */
+  ipcMain.handle('pc:stats:calendar', () => {
+    const all = pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')
+    const agg = aggregateDays(all)
+    const days = [...agg.values()].map((d) => ({ ...d }))
+    const checked = new Set([...agg.values()].filter((d) => d.count > 0).map((d) => d.dayKey))
+    const streak = computeStreak(checked, localDayKey())
+    const stat = buildStat(all, streak)
+    return { days, streak, stat, achievements: evaluateAchievements(stat) }
+  })
+
+  /** 数据导出 CSV（含 BOM，Excel 直接打开不乱码） */
+  ipcMain.handle('pc:export:csv', async () => {
+    const r = await dialog.showSaveDialog(windows.mainWindow(), {
+      title: '导出学习数据（CSV）',
+      defaultPath: `pomocub-导出-${localDayKey()}.csv`,
+      filters: [{ name: 'CSV 文件', extensions: ['csv'] }]
+    })
+    if (r.canceled || !r.filePath) return { ok: false }
+    const csv = multiSectionCsv([
+      { title: '番茄记录', csv: pomodorosToCsv(pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')) },
+      { title: '任务清单', csv: tasksToCsv(tasksRepo.listAll(db), subjectsRepo.list(db)) },
+      { title: '分心记录', csv: distractionsToCsv(distractionsRepo.listAll(db)) }
+    ])
+    try {
+      writeFileSync(r.filePath, '\uFEFF' + csv, 'utf8')
+      log.info('csv exported', r.filePath)
+      return { ok: true, path: r.filePath }
+    } catch (err) {
+      log.error('csv export failed', err)
+      return { ok: false, error: String(err) }
+    }
+  })
 
   /* ---------- 补记 ---------- */
   ipcMain.handle('pc:manual:add', (_e, p: { taskId: number | null; subjectId: number | null; minutes: number; startedAt: string }) => {

@@ -45,6 +45,8 @@ const INVOKE_ALLOWED = new Set([
   'pc:stats:trend',
   'pc:stats:records',
   'pc:stats:personal',
+  'pc:stats:calendar',
+  'pc:export:csv',
   'pc:manual:add',
   'pc:backup:export',
   'pc:float:position',

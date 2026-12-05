@@ -22,6 +22,8 @@ export class TrayService {
   private gaokaoDate = ''
   private floatVisible = true
   private floatClickThrough = false
+  /** 每日专注目标（0 = 关闭） */
+  private dailyGoal = 0
 
   constructor(private actions: TrayActions) {}
 
@@ -57,6 +59,11 @@ export class TrayService {
     this.rebuildMenu()
   }
 
+  setDailyGoal(n: number): void {
+    this.dailyGoal = n
+    this.updateTooltip()
+  }
+
   onSnapshot(s: PomodoroSnapshot): void {
     const stateChanged =
       !this.lastSnapshot || this.lastSnapshot.state !== s.state || this.lastSnapshot.remainSeconds - s.remainSeconds > 60
@@ -68,16 +75,18 @@ export class TrayService {
   private tooltipText(): string {
     const s = this.lastSnapshot
     const days = this.gaokaoDate ? daysUntilGaokao(this.gaokaoDate) : null
+    const goal =
+      this.dailyGoal > 0 && s ? ` · 🍅 ${s.completedToday}/${this.dailyGoal}` : ''
     if (s && (s.state === 'focusing' || s.state === 'paused')) {
       const mm = String(Math.floor(s.remainSeconds / 60)).padStart(2, '0')
       const ss = String(s.remainSeconds % 60).padStart(2, '0')
       const state = s.state === 'paused' ? '已暂停' : '剩余'
-      return `小熊蕃茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}`
+      return `小熊蕃茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
     if (s && (s.state === 'break' || s.state === 'long-break')) {
-      return `小熊蕃茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}`
+      return `小熊蕃茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
-    return `小熊蕃茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}`
+    return `小熊蕃茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
   }
 
   private updateTooltip(): void {

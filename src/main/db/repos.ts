@@ -456,6 +456,10 @@ export const distractionsRepo = {
     return all<DistRow>(db, 'SELECT * FROM distractions WHERE day_key = ? ORDER BY started_at', dayKey).map(rowToDist)
   },
 
+  listAll(db: DB): DistractionRecord[] {
+    return all<DistRow>(db, 'SELECT * FROM distractions ORDER BY day_key, started_at').map(rowToDist)
+  },
+
   /** 今日拦截成就：非误报的强行分心次数 */
   interceptedToday(db: DB, dayKey = localDayKey()): number {
     const r = get<{ c: number }>(

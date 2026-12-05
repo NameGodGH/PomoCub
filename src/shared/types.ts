@@ -1,6 +1,7 @@
 /**
  * 小熊蕃茄 PomoCub —— 主进程与渲染层共享的类型与常量
  */
+import { DEFAULT_REST_REMINDER, type RestReminderConfig } from './rest-reminder'
 
 /* ============ 枚举类型 ============ */
 
@@ -160,6 +161,10 @@ export interface AppSettings {
   floatMode: 'auto' | 'timer' | 'plan'
   floatClickThrough: boolean
   floatPosition: { x: number; y: number } | null
+  /* 每日专注目标（0 = 关闭） */
+  dailyGoalPomodoros: number
+  /* 休息提醒（20-20-20 护眼 / 喝水 / 站立） */
+  restReminder: RestReminderConfig
   /* 系统 */
   autoLaunch: boolean
   /** opt-in：仅查询新版本，不自动下载 */
@@ -170,6 +175,8 @@ export interface AppSettings {
   onboardingDone: boolean
   /* 科目 → 学习软件自动放行 */
   subjectWhitelistMap: Record<string, string[]>
+  /** 已看过庆祝动画的成就 id（避免重复庆祝） */
+  achievementsSeen?: string[]
 }
 
 /* ============ 内置名单库（进程名统一小写） ============ */
@@ -321,6 +328,8 @@ export function defaultSettings(): AppSettings {
     autoLaunch: false,
     checkUpdates: false,
     sleepGuard: { ...DEFAULT_SLEEP_GUARD },
+    dailyGoalPomodoros: 0,
+    restReminder: { ...DEFAULT_REST_REMINDER },
     theme: 'auto',
     onboardingDone: false,
     subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP }

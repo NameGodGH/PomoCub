@@ -110,6 +110,33 @@
       <p v-if="pwMsg" class="hint">{{ pwMsg }}</p>
     </section>
 
+    <!-- 目标与休息 -->
+    <section class="card">
+      <h3>🎯 每日专注目标</h3>
+      <p class="hint">每天完成 N 个番茄就算达成目标，今日页有进度条，悬浮窗也会显示 🍅X/N。填 0 关闭。</p>
+      <div class="rows">
+        <label>每日目标 <input type="number" min="0" max="48" v-model.number="f.dailyGoalPomodoros" @change="save" /> 个番茄</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>☕ 休息提醒</h3>
+      <p class="hint">学久了对眼睛和腰都不好。小熊会按时冒泡泡提醒你，休息中的番茄不会被打扰。</p>
+      <label class="chk"><input type="checkbox" v-model="f.restReminder.enabled" @change="save" />启用休息提醒</label>
+      <div class="rows">
+        <label class="chk"><input type="checkbox" v-model="f.restReminder.eyeEnabled" :disabled="!f.restReminder.enabled" @change="save" />护眼（20-20-20）</label>
+        <label>每 <input type="number" min="5" max="120" v-model.number="f.restReminder.eyeIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+      </div>
+      <div class="rows">
+        <label class="chk"><input type="checkbox" v-model="f.restReminder.waterEnabled" :disabled="!f.restReminder.enabled" @change="save" />喝水</label>
+        <label>每 <input type="number" min="10" max="180" v-model.number="f.restReminder.waterIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+      </div>
+      <div class="rows">
+        <label class="chk"><input type="checkbox" v-model="f.restReminder.standEnabled" :disabled="!f.restReminder.enabled" @change="save" />站立活动</label>
+        <label>每 <input type="number" min="15" max="240" v-model.number="f.restReminder.standIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+      </div>
+    </section>
+
     <section class="card about">
       <h3>🐻 关于小熊蕃茄</h3>
       <div class="about-rows">
