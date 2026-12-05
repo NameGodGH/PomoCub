@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.2.0-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.2.4-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊蕃茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -26,7 +26,7 @@
 | 🧸 **陪伴式小熊** | 陪学动画、走神提醒、鼓励与安慰、成长里程碑、高考许愿墙——是学伴，不是监工 |
 | 📊 **学习统计** | 今日概览、学科时间分布（发现偏科）、7 日趋势、走神分析与误报标记 |
 | 🎓 **高考场景** | 高考倒计时常驻（今日页/悬浮窗/托盘）；**自定义考试倒计时**（如浙江首考）；浙江 7 选 3 选科向导 |
-| 🪟 **桌面级交互** | 双模式悬浮窗（计时/计划速览、半透明、点击穿透不挡网课）、托盘常驻、任务栏进度、全局快捷键 |
+| 🪟 **桌面级交互** | 双模式悬浮窗（计时/计划速览、半透明）；**hover 动态点击穿透**（v0.2.3）：移入即可操作、移开自动恢复穿透，网课不挡课件；托盘常驻、任务栏进度、全局快捷键 |
 | 💬 **励志名言** | 今日页 50 条名言库，每 30 分钟轮换一条 |
 | 🔒 **隐私承诺** | 窗口监测仅记录「进程名 + 时间」，不截屏、不记录输入、不联网上传；全部数据只存本机 |
 | 🎵 **白噪音**（v0.2.0） | 专注/休息时可播雨声、白噪、粉噪、棕噪；程序化合成不联网，音量随你调 |
@@ -34,6 +34,10 @@
 | 🔐 **自律密码**（v0.2.0） | 想放弃番茄得先输密码——防的是三分钟的冲动，不是你 |
 | 📝 **模拟考**（v0.2.0） | 45/60/90/120 分钟整卷模拟，强制严格档，考完弹考纪卡 |
 | 🌙 **就寝锁**（v0.2.0） | 到点全屏轻提醒该睡觉了，可贪睡 3 次；小熊不锁电脑，只搭提醒的台子 |
+| 🗓️ **打卡日历 + 成就墙**（v0.2.4） | 当月热力月历（颜色越深当天专注越久）+ 连续打卡天数；12 枚成就徽章带解锁进度 |
+| ☕ **休息提醒**（v0.2.4） | 护眼 20-20-20 / 喝水 / 站立三档，间隔可调；休息中的番茄不提醒 |
+| 🎯 **每日专注目标**（v0.2.4） | 今日页进度条 + 悬浮窗头部 🍅x/y + 托盘进度，达成时小熊冒泡庆祝 |
+| 📤 **数据导出**（v0.2.4） | 一键导出番茄记录 / 任务清单 / 分心记录三段 CSV（UTF-8 BOM，Excel 直接打开不乱码） |
 
 ## 📥 下载与运行
 
@@ -70,7 +74,7 @@ npm run dev      # 开发模式（热重载）
 
 ```bash
 npm run dev        # 开发（HMR）
-npm test           # 单元测试（vitest，112 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
+npm test           # 单元测试（vitest，159 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
 npm run dist       # 打包双轨 exe（dist/小熊蕃茄安装版-x.y.z.exe + 小熊蕃茄便携版-x.y.z.exe）
@@ -83,8 +87,10 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 
 - [x] MVP：番茄三模式 / 待办与科目 / 两档防分心 / 小熊陪伴 / 基础统计 / 悬浮窗与托盘
 - [x] V1.x（v0.2.0 已交付）：白噪音 🎵、日报周报 📖、自律密码 🔐、模拟考 📝、就寝锁 🌙（定时锁机的温和版）
+- [x] v0.2.1–v0.2.3：悬浮窗 hover 点击穿透改版（托盘开关）、检查更新（默认关）、安装版/便携版双轨
+- [x] V1.x（v0.2.4 已交付）：打卡日历 🗓️、成就徽章 🎖️、休息提醒 ☕、每日专注目标 🎯、数据导出 📤
 - [ ] V1.x 进行中：网站拦截（一期域名统计已完成预研，见 docs/预研-网站拦截.md）
-- [ ] V2.x：习惯打卡、艾宾浩斯复习建议、主题装扮、桌面宠物
+- [ ] V2.x：艾宾浩斯复习建议、主题装扮、桌面宠物
 - 完整规划见 [小熊蕃茄功能设计-V1.0.md](./小熊蕃茄功能设计-V1.0.md)
 
 ## 📄 文档
@@ -116,7 +122,9 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🪟 **Desktop-native** — dual-mode floating widget (timer / today's plan, translucent, click-through for online classes), tray, taskbar progress, global hotkeys
 - 🔒 **Privacy** — window monitoring records only *process name + timestamp*. No screenshots, no keystrokes, no network upload.
 
-**Download** — grab `PomoCub-0.2.1-Setup.exe` (installer, recommended) or `PomoCub-0.2.1-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
+- 🗓️ **New in v0.2.4** — check-in calendar with streaks, 12 achievement badges, eye/water/stretch rest reminders, daily focus goal (today page + floating widget + tray), one-click CSV export.
+
+**Download** — grab `PomoCub-0.2.4-Setup.exe` (installer, recommended) or `PomoCub-0.2.4-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
