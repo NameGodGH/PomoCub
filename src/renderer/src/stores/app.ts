@@ -125,13 +125,12 @@ export const useAppStore = defineStore('app', {
             this.lastSnapshotState = s.state
             /* 每日目标达成庆祝（只庆祝一次：跨过阈值沿） */
             const goal = this.settings.dailyGoalPomodoros ?? 0
-            if (goal > 0) {
-              const prev = this.prevCompletedToday
-              if (prev !== null && prev < goal && s.completedToday >= goal) {
-                this.say('cheer', `🎉 今日目标 ${goal} 个番茄达成！小熊为你鼓掌～`, 6000)
-              }
-              this.prevCompletedToday = s.completedToday
+            const prev = this.prevCompletedToday
+            if (goal > 0 && prev !== null && prev < goal && s.completedToday >= goal) {
+              this.say('cheer', `🎉 今日目标 ${goal} 个番茄达成！小熊为你鼓掌～`, 6000)
             }
+            if (prev !== null && s.completedToday !== prev) void this.loadWeek() // 今日页周目标 chips 实时更新
+            this.prevCompletedToday = s.completedToday
             break
           }
           case 'bear': {

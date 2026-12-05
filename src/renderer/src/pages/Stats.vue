@@ -292,7 +292,7 @@ const reportTab = ref<'day' | 'week'>('day')
 
 const dailyReport = computed(() =>
   buildDailyReport({
-    dayKey: new Date().toISOString().slice(0, 10),
+    dayKey: localDayKey(),
     summary: {
       focusCount: s.value.focusCount,
       focusSeconds: s.value.focusSeconds,

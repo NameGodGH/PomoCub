@@ -379,7 +379,7 @@ async function importBackup(): Promise<void> {
     const r = await api.backupImport()
     if (r.ok && r.counts) {
       store.say('cheer', `恢复完成：${r.counts.pomodoros} 个番茄 · ${r.counts.tasks} 个任务 · ${r.counts.subjects} 个科目`)
-      await store.refreshTasks()
+      await store.loadAll() // 科目/周目标/快照/设置全量刷新（refreshTasks 不含科目）
     } else if (r.error) {
       store.say('remind', r.error)
     }
@@ -398,7 +398,7 @@ async function setWeeklyGoal(id: number, ev: Event): Promise<void> {
   const goals: Record<string, number> = { ...(store.settings.subjectWeeklyGoals ?? {}) }
   if (v > 0) goals[String(id)] = v
   else delete goals[String(id)]
-  store.settings = await api.patchSettings({ subjectWeeklyGoals: goals })
+  await store.patchSettings({ subjectWeeklyGoals: goals }) // 走 store：设置与周目标进度一起刷新
 }
 
 // ---------- 就寝锁 ----------
