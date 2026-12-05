@@ -25,3 +25,6 @@ test-settings.db*
 .DS_Store
 Thumbs.db
 CON
+
+# 临时打包输出目录（绕开 asar 锁时用）
+dist-v024/

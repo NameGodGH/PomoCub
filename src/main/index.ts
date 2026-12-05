@@ -209,7 +209,7 @@ async function main(): Promise<void> {
   /* ---------- 休息提醒（护眼/喝水/站立，60s 调度；休息段不提醒） ---------- */
   restReminder = new RestReminderService({
     getConfig: () => settings.restReminder,
-    isResting: () => engine.currentState === 'break',
+    isResting: () => engine.currentState === 'break' || engine.currentState === 'long-break',
     broadcast: (payload) => windows.broadcast('rest-remind', payload)
   })
   restReminder.apply(settings.restReminder)

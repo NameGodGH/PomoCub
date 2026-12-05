@@ -175,8 +175,6 @@ export interface AppSettings {
   onboardingDone: boolean
   /* 科目 → 学习软件自动放行 */
   subjectWhitelistMap: Record<string, string[]>
-  /** 已看过庆祝动画的成就 id（避免重复庆祝） */
-  achievementsSeen?: string[]
 }
 
 /* ============ 内置名单库（进程名统一小写） ============ */

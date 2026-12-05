@@ -8,6 +8,9 @@
 
 export type RestKind = 'eye' | 'water' | 'stand'
 
+/** 全部提醒种类的固定顺序（eye → water → stand） */
+export const REST_KINDS: RestKind[] = ['eye', 'water', 'stand']
+
 /** 主进程 → 渲染层的提醒广播载荷 */
 export interface RestRemindPayload {
   kind: RestKind
@@ -55,9 +58,8 @@ export function dueReminders(
   lastFireAtMs: Partial<Record<RestKind, number>>,
   nowMs: number
 ): RestKind[] {
-  const kinds: RestKind[] = ['eye', 'water', 'stand']
   const due: RestKind[] = []
-  for (const kind of kinds) {
+  for (const kind of REST_KINDS) {
     const intervalMin = intervalOf(cfg, kind)
     if (intervalMin === null) continue
     const last = lastFireAtMs[kind]

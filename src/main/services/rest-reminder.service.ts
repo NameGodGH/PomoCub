@@ -3,11 +3,11 @@
  *
  * 每 60 秒 tick 一次：按 RestReminderConfig 检查护眼/喝水/站立是否到期，
  * 到期则向渲染层广播 rest-remind（小熊气泡提醒）。休息段（break）不提醒。
- * 纯调度，无存储：lastFireAt 存内存，重启后视为全部到期（下次 tick 立即提醒一次，
- * 配置里各项有最小间隔下限，不会轰炸）。
+ * 纯调度，无存储：lastFireAt 存内存。启动/启用时把全部启用种类的计时起点设为当下，
+ * 首个提醒等满一个完整间隔才出现（避免启用瞬间或重启后三类提醒同时弹出）。
  */
 import type { RestKind, RestReminderConfig, RestRemindPayload } from '../../shared/rest-reminder'
-import { dueReminders, reminderLabel, reminderMessage } from '../../shared/rest-reminder'
+import { dueReminders, intervalOf, reminderLabel, reminderMessage, REST_KINDS } from '../../shared/rest-reminder'
 
 export interface RestReminderDeps {
   getConfig: () => RestReminderConfig
@@ -31,8 +31,13 @@ export class RestReminderService {
   start(): void {
     if (this.timer) return
     this.timer = setInterval(() => this.tick(), 60_000)
-    // 60 秒后首个 tick 由 setInterval 自带；立即 tick 一次会让启动时立刻弹提醒，改为等下一分钟
     this.timer.unref?.()
+    // 计时起点=此刻：刚启用/刚启动程序时不立刻轰炸三类提醒，首条提醒等满一个完整间隔
+    const cfg = this.deps.getConfig()
+    const now = Date.now()
+    for (const kind of REST_KINDS) {
+      if (intervalOf(cfg, kind) !== null) this.lastFireAt[kind] = now
+    }
   }
 
   stop(): void {

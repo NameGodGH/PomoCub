@@ -82,4 +82,17 @@ describe('RestReminderService.apply', () => {
     svc.apply({ ...DEFAULT_REST_REMINDER, enabled: true })
     expect(svc.isRunning).toBe(true)
   })
+
+  it('启动调度时初始化计时起点：刚启用不立刻轰炸，等满间隔才首提醒', () => {
+    const { svc, fired } = makeService({ ...DEFAULT_REST_REMINDER, enabled: true })
+    svc.apply({ ...DEFAULT_REST_REMINDER, enabled: true })
+    const t0 = svc.lastFire().eye!
+    // 刚启用 10 秒：什么都不提醒（此前 lastFireAt 为空会三类同弹）
+    expect(svc.tick(t0 + 10_000)).toEqual([])
+    // eye 满 20 分钟：只提醒 eye（water 45 分钟未到，stand 未启用）
+    expect(svc.tick(t0 + 21 * MIN)).toEqual(['eye'])
+    // 50 分钟：eye 上次 +21 已隔 29>20 到期；water 隔 50>45 到期
+    expect(svc.tick(t0 + 50 * MIN)).toEqual(['eye', 'water'])
+    expect(fired.map((f) => f.kind)).toEqual(['eye', 'eye', 'water'])
+  })
 })

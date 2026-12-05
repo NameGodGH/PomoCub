@@ -115,7 +115,7 @@
       <h3>🎯 每日专注目标</h3>
       <p class="hint">每天完成 N 个番茄就算达成目标，今日页有进度条，悬浮窗也会显示 🍅X/N。填 0 关闭。</p>
       <div class="rows">
-        <label>每日目标 <input type="number" min="0" max="48" v-model.number="f.dailyGoalPomodoros" @change="save" /> 个番茄</label>
+        <label>每日目标 <input type="number" min="0" max="48" v-model.number="f.dailyGoalPomodoros" @change="normGoal(); save()" /> 个番茄</label>
       </div>
     </section>
 
@@ -125,15 +125,15 @@
       <label class="chk"><input type="checkbox" v-model="f.restReminder.enabled" @change="save" />启用休息提醒</label>
       <div class="rows">
         <label class="chk"><input type="checkbox" v-model="f.restReminder.eyeEnabled" :disabled="!f.restReminder.enabled" @change="save" />护眼（20-20-20）</label>
-        <label>每 <input type="number" min="5" max="120" v-model.number="f.restReminder.eyeIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+        <label>每 <input type="number" min="5" max="120" v-model.number="f.restReminder.eyeIntervalMin" :disabled="!f.restReminder.enabled" @change="normRestNum('eyeIntervalMin'); save()" /> 分钟</label>
       </div>
       <div class="rows">
         <label class="chk"><input type="checkbox" v-model="f.restReminder.waterEnabled" :disabled="!f.restReminder.enabled" @change="save" />喝水</label>
-        <label>每 <input type="number" min="10" max="180" v-model.number="f.restReminder.waterIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+        <label>每 <input type="number" min="10" max="180" v-model.number="f.restReminder.waterIntervalMin" :disabled="!f.restReminder.enabled" @change="normRestNum('waterIntervalMin'); save()" /> 分钟</label>
       </div>
       <div class="rows">
         <label class="chk"><input type="checkbox" v-model="f.restReminder.standEnabled" :disabled="!f.restReminder.enabled" @change="save" />站立活动</label>
-        <label>每 <input type="number" min="15" max="240" v-model.number="f.restReminder.standIntervalMin" :disabled="!f.restReminder.enabled" @change="save" /> 分钟</label>
+        <label>每 <input type="number" min="15" max="240" v-model.number="f.restReminder.standIntervalMin" :disabled="!f.restReminder.enabled" @change="normRestNum('standIntervalMin'); save()" /> 分钟</label>
       </div>
     </section>
 
@@ -276,6 +276,19 @@ const listDefs = reactive([
 
 async function save(): Promise<void> {
   await store.patchSettings({ ...f })
+}
+
+/** 数字输入框兜底：清空/非法输入时 v-model.number 会落成字符串 ''，写库前归一成受控数字 */
+function normGoal(): void {
+  const n = Number(f.dailyGoalPomodoros)
+  f.dailyGoalPomodoros = Number.isFinite(n) ? Math.min(48, Math.max(0, Math.round(n))) : 0
+}
+
+function normRestNum(key: 'eyeIntervalMin' | 'waterIntervalMin' | 'standIntervalMin'): void {
+  const lo = key === 'eyeIntervalMin' ? 5 : key === 'waterIntervalMin' ? 10 : 15
+  const hi = key === 'eyeIntervalMin' ? 120 : key === 'waterIntervalMin' ? 180 : 240
+  const n = Number(f.restReminder[key])
+  f.restReminder[key] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : lo
 }
 
 async function add(list: 'blacklist' | 'whitelist' | 'neutral', name: string): Promise<void> {
