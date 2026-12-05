@@ -348,8 +348,10 @@ export function localDayKey(date = new Date()): string {
 }
 
 /** 距高考天数（含当天为 0） */
-export function daysUntilGaokao(gaokaoDate: string, from = new Date()): number {
+export function daysUntilGaokao(gaokaoDate: string, from = new Date()): number | null {
+  if (!gaokaoDate) return null
   const target = new Date(gaokaoDate + 'T00:00:00')
+  if (Number.isNaN(target.getTime())) return null // 日期被清空/损坏：调用方显示降级而不是 NaN
   const today = new Date(localDayKey(from) + 'T00:00:00')
   return Math.round((target.getTime() - today.getTime()) / 86400000)
 }

@@ -371,6 +371,10 @@ async function runPhase(label, isFirstRun) {
       const calibOk = await evaluate(`!!document.querySelector('.share-card')`)
       check('统计页分享卡画布渲染', shareOk && calibOk, 'canvas=' + shareOk)
 
+      // v0.2.5 自查补课：统计页必须真实渲染周目标卡（曾发生过模板整卡丢失但 22/22 全绿的事故）
+      const weekCardOk = await waitFor(`document.querySelector('.page.stats').innerText.includes('本周科目目标')`)
+      check('统计页周目标卡渲染', weekCardOk)
+
       // 5. 悬浮窗显示目标大学
       const floatOk = await evaluate(`
         (async () => {

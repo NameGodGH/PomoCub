@@ -2,7 +2,7 @@
   <div class="page today">
     <!-- 倒计时：高考 + 自定义考试（如浙江首考） -->
     <div class="countdown-row">
-      <div class="card countdown" :style="{ background: 'linear-gradient(135deg, ' + gradA + ',' + gradB + ')' }">
+      <div v-if="days !== null" class="card countdown" :style="{ background: 'linear-gradient(135deg, ' + gradA + ',' + gradB + ')' }">
       <div class="cd-left">
         <div class="cd-num">{{ days }}</div>
         <div class="cd-unit">天</div>
@@ -148,6 +148,7 @@ import { api } from '../api'
 import { clock, humanDuration } from '../../../shared/stats'
 import { QUOTES } from '../../../shared/quotes'
 import type { Task, TodaySummary } from '../../../shared/types'
+import { daysUntilGaokao } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 
 const store = useAppStore()
@@ -162,12 +163,12 @@ const weekRows = computed(() => store.weekRows)
 const weekStart = computed(() => store.weekStart)
 
 const days = computed(() => {
-  const d = new Date(store.settings.gaokaoDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()
-  return Math.max(0, Math.round(d / 86400000))
+  const d = daysUntilGaokao(store.settings.gaokaoDate)
+  return d === null ? null : Math.max(0, d)
 })
 
-const gradA = computed(() => (days.value <= 200 ? '#ff6b57' : '#ff9a57'))
-const gradB = computed(() => (days.value <= 200 ? '#ffb65c' : '#ffd28c'))
+const gradA = computed(() => ((days.value ?? 0) <= 200 ? '#ff6b57' : '#ff9a57'))
+const gradB = computed(() => ((days.value ?? 0) <= 200 ? '#ffb65c' : '#ffd28c'))
 
 /** 自定义考试（如浙江首考）倒计时 */
 const extraDays = computed(() => {

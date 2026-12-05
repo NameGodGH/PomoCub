@@ -92,11 +92,29 @@
       </div>
     </div>
 
-      <!-- 估时校准 -->
-      <div class="card block" v-if="calibRows.length">
-        <h3>⏱️ 估时校准</h3>
-        <p class="hint">{{ calibVerdict }}「实际 ÷ 预估」，大于 1 常超时要留余量，小于 0.7 说明可以排更满。</p>
+      <!-- 本周科目目标 -->
+      <div class="card block">
+        <div class="sec-head">
+          <h3>🎯 本周科目目标</h3>
+          <span class="wk-start">本周从 {{ weekStart }} 开始</span>
+          <span v-if="weekAllDone && weekRows.length" class="wk-start on">全部达成 🎉</span>
+        </div>
         <div class="dist">
+          <div class="dist-row" v-for="w in weekRows" :key="String(w.subjectId)">
+            <span class="d-name" :style="{ color: w.subjectColor }">{{ w.subjectName }}</span>
+            <div class="d-bar"><i :style="{ width: Math.round((w.pct ?? 0) * 100) + '%', background: w.subjectColor }"></i></div>
+            <span class="d-val">{{ w.done }}/{{ w.goal }}</span>
+          </div>
+        </div>
+        <p class="hint">在设置里给科目定每周番茄数，这里看进度；周一自动重开。</p>
+    </div>
+
+      <!-- 估时校准 -->
+      <div class="card block">
+        <h3>⏱️ 估时校准</h3>
+        <p v-if="calibRows.length" class="hint">{{ calibVerdict }}「实际 ÷ 预估」，大于 1 常超时要留余量，小于 0.7 说明可以排更满。</p>
+        <p v-else class="hint">完成几个设了预估番茄的任务后，这里会出现校准洞察～</p>
+        <div class="dist" v-if="calibRows.length">
           <div class="dist-row" v-for="c in calibRows" :key="String(c.subjectId)">
             <span class="d-name" :style="{ color: c.subjectColor }">{{ c.subjectName }}</span>
             <div class="d-bar"><i :style="{ width: calibBar(c) + '%', background: c.subjectColor }"></i></div>
@@ -249,11 +267,13 @@ function drawShare(): void {
   ctx.fillStyle = '#3d2c1e'
   ctx.font = '600 40px system-ui, "Microsoft YaHei", sans-serif'
   ctx.fillText(line2, cx, 690)
-  // 高考倒计时
+  // 高考倒计时（日期未设时跳过这一行，不画 NaN）
   const dLeft = daysUntilGaokao(store.settings.gaokaoDate)
-  ctx.fillStyle = '#c46a3c'
-  ctx.font = '700 44px system-ui, "Microsoft YaHei", sans-serif'
-  ctx.fillText('距高考 ' + dLeft + ' 天', cx, 790)
+  if (dLeft !== null) {
+    ctx.fillStyle = '#c46a3c'
+    ctx.font = '700 44px system-ui, "Microsoft YaHei", sans-serif'
+    ctx.fillText('距高考 ' + Math.max(0, dLeft) + ' 天', cx, 790)
+  }
   if (store.settings.dreamSchool) {
     ctx.fillStyle = '#8a6a52'
     ctx.font = '34px system-ui, "Microsoft YaHei", sans-serif'
@@ -815,6 +835,10 @@ onMounted(refresh)
   font-size: 12px;
   color: var(--text-2, #8a7a6a);
   font-weight: 400;
+}
+.wk-start.on {
+  color: #3e8e5a;
+  font-weight: 700;
 }
 .share-card .sec-head {
   display: flex;

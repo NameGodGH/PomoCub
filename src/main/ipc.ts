@@ -23,7 +23,7 @@ import { latestFinishedBetween } from './db/repos'
 import { listByPomodoro } from './db/repos'
 import { aggregateDays, buildStat, computeStreak, evaluateAchievements } from '../shared/badges'
 import { distractionsToCsv, multiSectionCsv, pomodorosToCsv, tasksToCsv } from '../shared/export-csv'
-import { backupFileName, validateBackup } from '../shared/backup'
+import { BACKUP_SCHEMA, backupFileName, validateBackup } from '../shared/backup'
 import { weekStartKey, weeklySubjectProgress } from '../shared/stats'
 import { defaultSettings } from '../shared/types'
 
@@ -225,7 +225,8 @@ export function registerIpc(ctx: IpcContext): void {
   })
 
   /* ---------- 分心与误报 ---------- */
-  ipcMain.handle('pc:distractions:today', () => distractionsRepo.listByDay(db, new Date().toISOString().slice(0, 10)))
+  // 本地日期：UTC 截断在凌晨会把昨天的走神当今天（自查 bug）
+  ipcMain.handle('pc:distractions:today', () => distractionsRepo.listByDay(db, localDayKey()))
   ipcMain.handle('pc:distractions:by-pomodoro', (_e, id: number) => distractionsRepo.listByPomodoro(db, id))
   ipcMain.handle('pc:distractions:mark-fp', (_e, p: { id: number; flag: boolean }) => {
     distractionsRepo.markFalsePositive(db, p.id, p.flag)
@@ -351,7 +352,7 @@ export function registerIpc(ctx: IpcContext): void {
       const quickNotes = dumpTable('quick_notes')
       const payload = {
         app: 'pomocub',
-        schema: 1,
+        schema: BACKUP_SCHEMA, // 与 validateBackup 校验共用一个常量，升版不再两头改
         exportedAt: new Date().toISOString(),
         counts: {
           subjects: subjects.length,
@@ -435,7 +436,8 @@ export function registerIpc(ctx: IpcContext): void {
           subjects: payload.subjects.length,
           tasks: payload.tasks.length,
           pomodoros: payload.pomodoros.length,
-          distractions: payload.distractions.length
+          distractions: payload.distractions.length,
+          quickNotes: payload.quickNotes.length
         }
       }
     } catch (err) {

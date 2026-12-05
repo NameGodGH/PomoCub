@@ -180,13 +180,18 @@
             type="number"
             min="0"
             max="70"
-            :value="weeklyGoal(sub.id)"
+            :value="weeklyGoal(sub.id) || ''"
             placeholder="不设"
             @change="setWeeklyGoal(sub.id, $event)"
           />
         </label>
       </div>
       <p class="hint" v-else>先在任务页添加科目，再回来给它们设每周目标。</p>
+    </section>
+
+    <!-- 外观与系统 -->
+    <section class="card">
+      <h3>🎨 外观与系统</h3>
       <div class="rows">
         <label>主题
           <select v-model="f.theme" @change="save">
@@ -205,7 +210,7 @@
       <p class="hint">
         备份是 JSON 文件，含科目/任务/番茄记录/设置全量；恢复会覆盖现有数据（不可撤销，先导出一份再试）。
         数据保存在本机：C:\Users\&#8203;<你>\AppData\Roaming\pomocub\data（便携版与安装版共用）。日志在 logs 目录，可手动查看。
-        快捷键（MVP 固定）：Alt+Shift+S 开始/暂停 · Q 快速添加 · N 速记 · M 呼出主界面。
+        快捷键（MVP 固定）：Alt+Shift+S 开始/暂停 · Alt+Shift+Q 快速添加 · Alt+Shift+N 速记 · Alt+Shift+M 呼出主界面。
       </p>
     </section>
   </div>
@@ -233,7 +238,13 @@ const f = reactive<AppSettings>({ ...store.settings })
 // 主进程设置变化 → 回写本地表单
 watch(
   () => store.settings,
-  (s) => Object.assign(f, s),
+  (s) => {
+    Object.assign(f, s)
+    // 就寝锁三个 ref 不在表单 f 里，导入备份/远端回写后必须同步，否则 saveSleep 会拿旧值覆盖（自查 bug）
+    sgEnabled.value = s.sleepGuard?.enabled ?? false
+    sgStart.value = s.sleepGuard?.start ?? '22:30'
+    sgEnd.value = s.sleepGuard?.end ?? '06:30'
+  },
   { deep: false }
 )
 

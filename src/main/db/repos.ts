@@ -482,15 +482,6 @@ export const distractionsRepo = {
 /* ===================== 速记 ===================== */
 
 export const notesRepo = {
-  listAll(db: DB): QuickNoteRecord[] {
-    const rows = all(db, 'SELECT * FROM quick_notes ORDER BY created_at')
-    return rows.map((r) => ({
-      id: Number(r.id),
-      pomodoroId: r.pomodoro_id === null || r.pomodoro_id === undefined ? null : Number(r.pomodoro_id),
-      content: String(r.content),
-      createdAt: String(r.created_at)
-    }))
-  },
   add(db: DB, pomodoroId: number | null, content: string): number {
     const r = run(db, 'INSERT INTO quick_notes (pomodoro_id, content, created_at) VALUES (?, ?, ?)', pomodoroId, content, now())
     return r.lastInsertRowid
