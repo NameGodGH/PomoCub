@@ -116,6 +116,10 @@ export const api = {
   /* 系统 */
   getVersion: () => window.pc.invoke<string>('pc:app:version'),
   backupExport: () => window.pc.invoke<{ ok: boolean; path?: string }>('pc:backup:export'),
+  backupImport: () =>
+    window.pc.invoke<{ ok: boolean; counts?: { subjects: number; tasks: number; pomodoros: number; distractions: number }; error?: string }>('pc:backup:import'),
+  statsWeek: () =>
+    window.pc.invoke<{ rows: { subjectId: number; subjectName: string; subjectColor: string; done: number; goal: number; pct: number | null }[]; weekStart: string }>('pc:stats:week'),
   exportDiagnostics: () => window.pc.invoke<{ ok: boolean; path?: string }>('pc:diagnostics:export'),
   checkUpdate: () =>
     window.pc.invoke<{

@@ -345,6 +345,32 @@ async function runPhase(label, isFirstRun) {
       `)
       check('休息提醒配置保存回读（enabled 置 true）', restOk.ok)
 
+      // v0.2.5：本周科目目标通道
+      const wkOk = await evaluate(`
+        (async () => {
+          const subs = await window.pc.invoke('pc:subjects:list')
+          if (!subs.length) return { ok: false, why: 'no subjects' }
+          await window.pc.invoke('pc:settings:patch', { subjectWeeklyGoals: { [String(subs[0].id)]: 3 } })
+          const r = await window.pc.invoke('pc:stats:week')
+          const row = r.rows.find((x) => x.subjectId === subs[0].id)
+          const ok = typeof r.weekStart === 'string' && r.weekStart.length === 10 &&
+            Array.isArray(r.rows) && row && row.goal === 3 && typeof row.done === 'number' && row.pct !== null
+          return { ok, why: 'rows=' + r.rows.length + ' weekStart=' + r.weekStart }
+        })()
+      `)
+      check('科目周目标（patch→stats:week 形状）', wkOk.ok, wkOk.why)
+
+      // v0.2.5：设置页含 备份恢复 + 科目周目标 UI
+      await evaluate(`[...document.querySelectorAll('.nav-item')][5].click()`)
+      const setOk = await waitFor(`document.querySelector('.page.settings').innerText.includes('恢复备份') && document.querySelector('.page.settings').innerText.includes('科目周目标')`)
+      check('设置页含「恢复备份」与「科目周目标」', setOk)
+
+      // v0.2.5：统计页分享卡画布 + 估时校准卡
+      await evaluate(`[...document.querySelectorAll('.nav-item')][4].click()`)
+      const shareOk = await waitFor(`!!document.querySelector('.share-canvas')`)
+      const calibOk = await evaluate(`!!document.querySelector('.share-card')`)
+      check('统计页分享卡画布渲染', shareOk && calibOk, 'canvas=' + shareOk)
+
       // 5. 悬浮窗显示目标大学
       const floatOk = await evaluate(`
         (async () => {

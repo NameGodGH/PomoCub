@@ -170,9 +170,23 @@
       </div>
     </section>
 
-    <!-- 外观与系统 -->
+    <!-- 科目周目标 -->
     <section class="card">
-      <h3>🎨 外观与系统</h3>
+      <h3>🎯 科目周目标</h3>
+      <p class="hint">给重点科目定个每周番茄数，统计页会显示进度条；0 或留空 = 不设目标。</p>
+      <div class="rows" v-if="store.subjects.length">
+        <label v-for="sub in store.subjects" :key="sub.id">{{ sub.name }}
+          <input
+            type="number"
+            min="0"
+            max="70"
+            :value="weeklyGoal(sub.id)"
+            placeholder="不设"
+            @change="setWeeklyGoal(sub.id, $event)"
+          />
+        </label>
+      </div>
+      <p class="hint" v-else>先在任务页添加科目，再回来给它们设每周目标。</p>
       <div class="rows">
         <label>主题
           <select v-model="f.theme" @change="save">
@@ -185,9 +199,11 @@
       </div>
       <div class="sys-actions">
         <button class="btn" @click="rerunOnboarding">🧭 重新运行向导（改选科/名单/档位）</button>
-        <button class="btn" @click="exportBackup">📦 导出数据备份</button>
+        <button class="btn" @click="exportBackup">📦 导出备份</button>
+        <button class="btn" :disabled="importing" @click="importBackup">♻️ 恢复备份</button>
       </div>
       <p class="hint">
+        备份是 JSON 文件，含科目/任务/番茄记录/设置全量；恢复会覆盖现有数据（不可撤销，先导出一份再试）。
         数据保存在本机：C:\Users\&#8203;<你>\AppData\Roaming\pomocub\data（便携版与安装版共用）。日志在 logs 目录，可手动查看。
         快捷键（MVP 固定）：Alt+Shift+S 开始/暂停 · Q 快速添加 · N 速记 · M 呼出主界面。
       </p>
@@ -348,7 +364,41 @@ async function testForeground(): Promise<void> {
 
 async function exportBackup(): Promise<void> {
   const r = await api.backupExport()
-  if (r.ok) store.say('cheer', `备份已导出到 ${r.path}`)
+  if (r.ok) {
+    const c = (r as { counts?: { pomodoros?: number } }).counts
+    store.say('cheer', `备份已导出到 ${r.path}${c ? `（${c.pomodoros} 个番茄）` : ''}`)
+  }
+}
+
+const importing = ref(false)
+async function importBackup(): Promise<void> {
+  if (importing.value) return
+  if (!window.confirm('恢复备份会覆盖现在的科目、任务、番茄记录和设置，且不可撤销。\n建议先「导出备份」留个后路，确定继续吗？')) return
+  importing.value = true
+  try {
+    const r = await api.backupImport()
+    if (r.ok && r.counts) {
+      store.say('cheer', `恢复完成：${r.counts.pomodoros} 个番茄 · ${r.counts.tasks} 个任务 · ${r.counts.subjects} 个科目`)
+      await store.refreshTasks()
+    } else if (r.error) {
+      store.say('remind', r.error)
+    }
+  } finally {
+    importing.value = false
+  }
+}
+
+// ---------- 科目周目标 ----------
+function weeklyGoal(id: number): number {
+  return store.settings.subjectWeeklyGoals?.[String(id)] ?? 0
+}
+async function setWeeklyGoal(id: number, ev: Event): Promise<void> {
+  const raw = (ev.target as HTMLInputElement).value
+  const v = Math.max(0, Math.min(70, Math.round(Number(raw) || 0)))
+  const goals: Record<string, number> = { ...(store.settings.subjectWeeklyGoals ?? {}) }
+  if (v > 0) goals[String(id)] = v
+  else delete goals[String(id)]
+  store.settings = await api.patchSettings({ subjectWeeklyGoals: goals })
 }
 
 // ---------- 就寝锁 ----------

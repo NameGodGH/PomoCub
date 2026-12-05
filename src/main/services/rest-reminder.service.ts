@@ -20,6 +20,8 @@ export interface RestReminderDeps {
 export class RestReminderService {
   private lastFireAt: Partial<Record<RestKind, number>> = {}
   private timer: ReturnType<typeof setInterval> | null = null
+  /** 上次 tick 时间：检测休眠/挂起导致的大跳（跳过补偿轰炸） */
+  private lastTickAt: number | null = null
 
   constructor(private readonly deps: RestReminderDeps) {}
 
@@ -35,6 +37,7 @@ export class RestReminderService {
     // 计时起点=此刻：刚启用/刚启动程序时不立刻轰炸三类提醒，首条提醒等满一个完整间隔
     const cfg = this.deps.getConfig()
     const now = Date.now()
+    this.lastTickAt = now
     for (const kind of REST_KINDS) {
       if (intervalOf(cfg, kind) !== null) this.lastFireAt[kind] = now
     }
@@ -45,6 +48,7 @@ export class RestReminderService {
       clearInterval(this.timer)
       this.timer = null
     }
+    this.lastTickAt = null
   }
 
   /** 设置变更时调用：总开关开→启动，关→停止 */
@@ -53,10 +57,25 @@ export class RestReminderService {
     else this.stop()
   }
 
+  /** 休眠恢复判定阈值：距上次 tick 超过 10 分钟视为睡了一觉 */
+  static readonly SLEEP_JUMP_MS = 10 * 60_000
+
   /** 一次调度：返回本次触发的种类（测试钩子）。nowMs 可注入 */
   tick(nowMs = Date.now()): RestKind[] {
     const cfg = this.deps.getConfig()
-    if (!cfg.enabled || this.deps.isResting()) return []
+    if (!cfg.enabled || this.deps.isResting()) {
+      if (cfg.enabled) this.lastTickAt = nowMs
+      return []
+    }
+    // 休眠/挂起恢复：时间大跳不做补偿轰炸，全部按刚醒来重置计时
+    if (this.lastTickAt !== null && nowMs - this.lastTickAt > RestReminderService.SLEEP_JUMP_MS) {
+      for (const kind of REST_KINDS) {
+        if (intervalOf(cfg, kind) !== null) this.lastFireAt[kind] = nowMs
+      }
+      this.lastTickAt = nowMs
+      return []
+    }
+    this.lastTickAt = nowMs
     const due = dueReminders(cfg, this.lastFireAt, nowMs)
     for (const kind of due) {
       this.lastFireAt[kind] = nowMs

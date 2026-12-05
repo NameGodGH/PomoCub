@@ -90,3 +90,64 @@ export function clock(seconds: number): string {
   const ss = String(sec).padStart(2, '0')
   return h > 0 ? `${String(h).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`
 }
+
+/* ============ 科目周目标（v0.2.5） ============ */
+
+/** 本周周一的日期键（YYYY-MM-DD）。周从周一算起，符合学生课表直觉。 */
+export function weekStartKey(date = new Date()): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const dow = d.getDay() // 0=周日
+  const diff = dow === 0 ? 6 : dow - 1
+  d.setDate(d.getDate() - diff)
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+export interface WeekSubjectRow {
+  subjectId: number
+  subjectName: string
+  subjectColor: string
+  /** 本周已完成番茄数（completed 口径，与打卡一致） */
+  done: number
+  /** 周目标（0 或未设 = 不显示进度） */
+  goal: number
+  /** 0..1（无目标为 null） */
+  pct: number | null
+}
+
+/**
+ * 本周各科目完成数 vs 周目标。只返回设置了目标（>0）的科目；
+ * 另带 doneWeek（无目标科目也不丢，供分布卡叠加显示）。
+ */
+export function weeklySubjectProgress(
+  pomodoros: Array<{ subjectId: number | null; dayKey: string; status: string }>,
+  subjects: Array<{ id: number; name: string; color: string }>,
+  goals: Record<string, number>,
+  today = new Date()
+): { rows: WeekSubjectRow[]; weekStart: string } {
+  const weekStart = weekStartKey(today)
+  const doneOf = new Map<number, number>()
+  for (const p of pomodoros) {
+    if (p.status !== 'completed') continue
+    if (p.subjectId === null) continue
+    if (p.dayKey < weekStart) continue
+    doneOf.set(p.subjectId, (doneOf.get(p.subjectId) ?? 0) + 1)
+  }
+  const rows: WeekSubjectRow[] = []
+  for (const s of subjects) {
+    const goal = goals[String(s.id)] ?? 0
+    const done = doneOf.get(s.id) ?? 0
+    if (goal <= 0) continue
+    rows.push({
+      subjectId: s.id,
+      subjectName: s.name,
+      subjectColor: s.color,
+      done,
+      goal,
+      pct: Math.min(1, done / goal)
+    })
+  }
+  rows.sort((a, b) => b.done / b.goal - a.done / a.goal)
+  return { rows, weekStart }
+}

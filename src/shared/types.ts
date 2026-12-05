@@ -175,6 +175,8 @@ export interface AppSettings {
   onboardingDone: boolean
   /* 科目 → 学习软件自动放行 */
   subjectWhitelistMap: Record<string, string[]>
+  /** 科目周目标：subjectId(字符串键) → 每周番茄数（0/缺省 = 不设目标） */
+  subjectWeeklyGoals: Record<string, number>
 }
 
 /* ============ 内置名单库（进程名统一小写） ============ */
@@ -330,7 +332,8 @@ export function defaultSettings(): AppSettings {
     restReminder: { ...DEFAULT_REST_REMINDER },
     theme: 'auto',
     onboardingDone: false,
-    subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP }
+    subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP },
+    subjectWeeklyGoals: {}
   }
 }
 

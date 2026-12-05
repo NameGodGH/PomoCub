@@ -45,6 +45,16 @@
       <div class="goal-bar"><i :style="{ width: Math.min(100, (done / goal) * 100) + '%' }"></i></div>
     </div>
 
+    <!-- 本周科目目标 -->
+    <div v-if="weekRows.length" class="card goal-card">
+      <div class="wk-chips">
+        <span class="wk-chip" v-for="w in weekRows" :key="String(w.subjectId)" :class="{ hit: w.done >= w.goal }">
+          <i class="wk-dot" :style="{ background: w.subjectColor }"></i>
+          {{ w.subjectName }} {{ w.done }}/{{ w.goal }}
+        </span>
+      </div>
+    </div>
+
     <!-- 今日待办 -->
     <div class="today-list card">
       <div class="tl-head">
@@ -148,6 +158,8 @@ const manual = ref({ taskId: null as number | null, minutes: 25, hoursAgo: 1 })
 
 const goal = computed(() => store.settings.dailyGoalPomodoros ?? 0)
 const done = computed(() => store.snapshot?.completedToday ?? summary.value?.focusCount ?? 0)
+const weekRows = computed(() => store.weekRows)
+const weekStart = computed(() => store.weekStart)
 
 const days = computed(() => {
   const d = new Date(store.settings.gaokaoDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()
@@ -619,4 +631,31 @@ onMounted(refreshSummary)
   transition: width 0.4s ease;
 }
 
+
+/* ---- 本周科目目标 chips（v0.2.5） ---- */
+.wk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text, #3d2c1e) 8%, transparent);
+  font-size: 12px;
+}
+.wk-chip.hit {
+  background: color-mix(in srgb, #22a06b 14%, transparent);
+  color: #1c7a52;
+  font-weight: 600;
+}
+.wk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
 </style>

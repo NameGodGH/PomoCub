@@ -2,11 +2,11 @@
  * 小熊蕃茄 —— IPC 通道注册（invoke 模式，contextBridge 白名单）
  */
 import { ipcMain, dialog, app, shell } from 'electron'
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
-import { get } from './db'
+import { all, get, run } from './db'
 import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
@@ -23,6 +23,9 @@ import { latestFinishedBetween } from './db/repos'
 import { listByPomodoro } from './db/repos'
 import { aggregateDays, buildStat, computeStreak, evaluateAchievements } from '../shared/badges'
 import { distractionsToCsv, multiSectionCsv, pomodorosToCsv, tasksToCsv } from '../shared/export-csv'
+import { backupFileName, validateBackup } from '../shared/backup'
+import { weekStartKey, weeklySubjectProgress } from '../shared/stats'
+import { defaultSettings } from '../shared/types'
 
 export interface IpcContext {
   db: DB
@@ -293,6 +296,14 @@ export function registerIpc(ctx: IpcContext): void {
     return { days, streak, stat, achievements: evaluateAchievements(stat) }
   })
 
+  /** 科目周目标进度：本周一至今各科完成数 vs 目标 */
+  ipcMain.handle('pc:stats:week', () => {
+    const s = ctx.getSettings()
+    const goals = s.subjectWeeklyGoals ?? {}
+    const week = pomodorosRepo.listRange(db, weekStartKey(), '9999-12-31')
+    return weeklySubjectProgress(week, subjectsRepo.list(db), goals)
+  })
+
   /** 数据导出 CSV（含 BOM，Excel 直接打开不乱码） */
   ipcMain.handle('pc:export:csv', async () => {
     const r = await dialog.showSaveDialog(windows.mainWindow(), {
@@ -322,17 +333,116 @@ export function registerIpc(ctx: IpcContext): void {
     return id
   })
 
-  /* ---------- 备份 ---------- */
+  /* ---------- 备份与恢复（结构化 JSON，可跨版本、可恢复） ---------- */
+  const dumpTable = (t: string): unknown[] => all(db, `SELECT * FROM ${t}`)
+
   ipcMain.handle('pc:backup:export', async () => {
     const r = await dialog.showSaveDialog(windows.mainWindow(), {
-      title: '导出备份',
-      defaultPath: `pomocub-backup-${Date.now()}.db`,
-      filters: [{ name: '数据库文件', extensions: ['db'] }]
+      title: '导出备份（JSON）',
+      defaultPath: `${backupFileName(localDayKey())}.json`,
+      filters: [{ name: 'JSON 备份文件', extensions: ['json'] }]
     })
     if (r.canceled || !r.filePath) return { ok: false }
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
-    copyFileSync(join(app.getPath('userData'), 'data', 'pomocub.db'), r.filePath)
-    return { ok: true, path: r.filePath }
+    try {
+      const subjects = dumpTable('subjects')
+      const tasks = dumpTable('tasks')
+      const pomodoros = dumpTable('pomodoros')
+      const distractions = dumpTable('distractions')
+      const quickNotes = dumpTable('quick_notes')
+      const payload = {
+        app: 'pomocub',
+        schema: 1,
+        exportedAt: new Date().toISOString(),
+        counts: {
+          subjects: subjects.length,
+          tasks: tasks.length,
+          pomodoros: pomodoros.length,
+          distractions: distractions.length,
+          quickNotes: quickNotes.length
+        },
+        settings: ctx.getSettings(),
+        subjects,
+        tasks,
+        pomodoros,
+        distractions,
+        quickNotes
+      }
+      writeFileSync(r.filePath, JSON.stringify(payload, null, 2), 'utf8')
+      log.info('backup exported', r.filePath)
+      return { ok: true, path: r.filePath, counts: payload.counts }
+    } catch (err) {
+      log.error('backup export failed', err)
+      return { ok: false, error: String(err) }
+    }
+  })
+
+  // 恢复时的整行插入（保留原 id，引用关系不乱）
+  const insertRows = (table: string, rows: unknown[], cols: string[]): void => {
+    const ph = cols.map(() => '?').join(',')
+    for (const row of rows as Record<string, unknown>[]) {
+      run(db, `INSERT INTO ${table} (${cols.join(',')}) VALUES (${ph})`, ...cols.map((c) => row[c] ?? null))
+    }
+  }
+
+  ipcMain.handle('pc:backup:import', async () => {
+    if (engine.currentState !== 'idle') {
+      return { ok: false, error: '专注或休息中不能导入，结束当前番茄再试' }
+    }
+    const r = await dialog.showOpenDialog(windows.mainWindow(), {
+      title: '选择备份文件（JSON）',
+      filters: [{ name: 'JSON 备份文件', extensions: ['json'] }],
+      properties: ['openFile']
+    })
+    if (r.canceled || !r.filePaths[0]) return { ok: false }
+    let payload: ReturnType<typeof validateBackup>
+    try {
+      payload = validateBackup(JSON.parse(readFileSync(r.filePaths[0], 'utf8')))
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : '备份文件读取失败' }
+    }
+    try {
+      db.exec('BEGIN IMMEDIATE')
+      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects']) {
+        db.exec(`DELETE FROM ${t}`)
+      }
+      db.exec('DELETE FROM active_state') // 运行时状态不随备份走
+      insertRows('subjects', payload.subjects, ['id', 'name', 'color', 'sort'])
+      insertRows('tasks', payload.tasks, [
+        'id', 'subject_id', 'title', 'note', 'priority', 'due_date',
+        'estimate_pomodoros', 'actual_pomodoros', 'status', 'intercept',
+        'repeat_rule', 'is_today', 'today_date', 'sort', 'created_at', 'completed_at'
+      ])
+      insertRows('pomodoros', payload.pomodoros, [
+        'id', 'task_id', 'subject_id', 'mode', 'discipline', 'guard_mode',
+        'day_key', 'started_at', 'ended_at', 'planned_minutes', 'actual_seconds',
+        'status', 'pause_count', 'abandon_reason', 'task_switched', 'is_manual'
+      ])
+      insertRows('distractions', payload.distractions, [
+        'id', 'pomodoro_id', 'process_name', 'window_title', 'day_key',
+        'started_at', 'ended_at', 'duration_sec', 'kind', 'is_false_positive'
+      ])
+      insertRows('quick_notes', payload.quickNotes, ['id', 'pomodoro_id', 'content', 'created_at'])
+      if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
+        // 老版本备份缺新字段时用默认值兜底（settingsRepo.load 也是这个合并策略）
+        settingsRepo.save(db, { ...defaultSettings(), ...(payload.settings as Partial<AppSettings>) })
+      }
+      db.exec('COMMIT')
+      log.info('backup imported', r.filePaths[0])
+      ctx.onSettingsChanged(settingsRepo.load(db)) // 全链路重新生效（托盘/悬浮窗/提醒）
+      return {
+        ok: true,
+        counts: {
+          subjects: payload.subjects.length,
+          tasks: payload.tasks.length,
+          pomodoros: payload.pomodoros.length,
+          distractions: payload.distractions.length
+        }
+      }
+    } catch (err) {
+      db.exec('ROLLBACK')
+      log.error('backup import failed', err)
+      return { ok: false, error: '导入失败：' + String(err) }
+    }
   })
 
   /* ---------- 诊断日志（隐私承诺：只含版本/开关/条数/日志文本，绝无内容数据） ---------- */

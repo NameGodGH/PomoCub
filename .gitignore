@@ -29,3 +29,4 @@ CON
 # 临时打包输出目录（绕开 asar 锁时用）
 dist-v024/
 dist-v025/
+dist-v026/

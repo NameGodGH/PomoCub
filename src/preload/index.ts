@@ -49,6 +49,8 @@ const INVOKE_ALLOWED = new Set([
   'pc:export:csv',
   'pc:manual:add',
   'pc:backup:export',
+  'pc:backup:import',
+  'pc:stats:week',
   'pc:float:position',
   'pc:float:toggle',
   'pc:float:set-click-through',

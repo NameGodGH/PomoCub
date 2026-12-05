@@ -92,6 +92,32 @@
       </div>
     </div>
 
+      <!-- 估时校准 -->
+      <div class="card block" v-if="calibRows.length">
+        <h3>⏱️ 估时校准</h3>
+        <p class="hint">{{ calibVerdict }}「实际 ÷ 预估」，大于 1 常超时要留余量，小于 0.7 说明可以排更满。</p>
+        <div class="dist">
+          <div class="dist-row" v-for="c in calibRows" :key="String(c.subjectId)">
+            <span class="d-name" :style="{ color: c.subjectColor }">{{ c.subjectName }}</span>
+            <div class="d-bar"><i :style="{ width: calibBar(c) + '%', background: c.subjectColor }"></i></div>
+            <span class="d-val">{{ c.ratio === null ? '—' : '×' + c.ratio.toFixed(2) }}</span>
+          </div>
+        </div>
+    </div>
+
+    <!-- 专注分享卡 -->
+    <div class="card block share-card">
+      <div class="sec-head">
+        <h3>📸 专注分享卡</h3>
+        <div class="share-actions">
+          <button class="btn small" @click="copyShare">📋 复制图片</button>
+          <button class="btn small" @click="saveShare">⬇️ 保存图片</button>
+        </div>
+      </div>
+      <p class="hint">把今天的成果做成一张图，发班级群/朋友圈打卡都行。</p>
+      <canvas ref="shareCanvas" width="900" height="1200" class="share-canvas"></canvas>
+    </div>
+
     <!-- 走神记录 + 误报标记 -->
     <div class="card block">
       <div class="sec-head">
@@ -149,7 +175,10 @@ import { buildDailyReport, formatDailyReport, buildWeeklyReport, formatWeeklyRep
 import type { DistractionRecord } from '../../../shared/types'
 import { firstWeekdayOfMonth, heatLevel, monthDayKeys } from '../../../shared/badges'
 import type { DayHeat } from '../../../shared/badges'
-import { localDayKey } from '../../../shared/types'
+import { localDayKey, daysUntilGaokao } from '../../../shared/types'
+import type { WeekSubjectRow } from '../../../shared/stats'
+import { calibrateEstimates } from '../../../shared/calibration'
+import type { CalibrationRow } from '../../../shared/calibration'
 
 const store = useAppStore()
 const summary = ref({ focusCount: 0, focusSeconds: 0, abandonCount: 0, wanderCount: 0, wanderSeconds: 0, forcedCount: 0 })
@@ -158,6 +187,105 @@ const dist = ref<Array<{ subjectId: number | null; seconds: number; count: numbe
 const trend = ref<Array<{ dayKey: string; seconds: number; count: number; abandoned: number }>>([])
 const dists = ref<DistractionRecord[]>([])
 const rec = ref({ longestFocusSec: 0, maxPomodorosInDay: 0 })
+const weekRows = ref<WeekSubjectRow[]>([])
+const weekStart = ref('')
+const weekAllDone = computed(() => weekRows.value.length > 0 && weekRows.value.every((w) => w.done >= w.goal))
+const calib = ref<{ rows: CalibrationRow[]; overallRatio: number | null; verdict: string } | null>(null)
+const calibRows = computed(() => calib.value?.rows ?? [])
+const calibVerdict = computed(() => calib.value?.verdict ?? '')
+function calibBar(c: CalibrationRow): number {
+  return c.ratio === null ? 0 : Math.min(100, Math.round(c.ratio * 100))
+}
+
+// ---------- 分享卡 ----------
+const shareCanvas = ref<HTMLCanvasElement | null>(null)
+
+function drawShare(): void {
+  const cv = shareCanvas.value
+  if (!cv) return
+  const ctx = cv.getContext('2d')
+  if (!ctx) return
+  const W = cv.width
+  const H = cv.height
+  // 底：暖色渐变
+  const bg = ctx.createLinearGradient(0, 0, W, H)
+  bg.addColorStop(0, '#fff7ef')
+  bg.addColorStop(0.55, '#ffeedd')
+  bg.addColorStop(1, '#ffe3cf')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, H)
+  // 氛围光斑
+  const glow = ctx.createRadialGradient(W * 0.8, H * 0.15, 0, W * 0.8, H * 0.15, W * 0.6)
+  glow.addColorStop(0, 'rgba(255, 190, 120, 0.35)')
+  glow.addColorStop(1, 'rgba(255, 190, 120, 0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, W, H)
+  // 描边卡片
+  ctx.strokeStyle = 'rgba(196, 106, 60, 0.25)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(28, 28, W - 56, H - 56)
+
+  const cx = W / 2
+  ctx.textAlign = 'center'
+  // 顶部品牌
+  ctx.fillStyle = '#c46a3c'
+  ctx.font = '600 34px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText('小熊蕃茄 · 学习打卡', cx, 120)
+  ctx.fillStyle = '#8a6a52'
+  ctx.font = '28px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText(localDayKey() + '  今天也是认真的一天', cx, 170)
+  // 小熊
+  ctx.font = '150px system-ui, "Segoe UI Emoji", sans-serif'
+  ctx.fillText('🐻', cx, 340)
+  // 大数字：今日番茄
+  ctx.fillStyle = '#3d2c1e'
+  ctx.font = '900 120px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText(String(s.value.focusCount), cx, 540)
+  ctx.fillStyle = '#8a6a52'
+  ctx.font = '34px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText('个番茄 · 专注 ' + humanDuration(s.value.focusSeconds), cx, 600)
+  // 徽章行
+  const line2 = '🔥 连续 ' + streak.value + ' 天   ·   🎖️ 成就 ' + unlockedCount.value + '/' + achievements.value.length
+  ctx.fillStyle = '#3d2c1e'
+  ctx.font = '600 40px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText(line2, cx, 690)
+  // 高考倒计时
+  const dLeft = daysUntilGaokao(store.settings.gaokaoDate)
+  ctx.fillStyle = '#c46a3c'
+  ctx.font = '700 44px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText('距高考 ' + dLeft + ' 天', cx, 790)
+  if (store.settings.dreamSchool) {
+    ctx.fillStyle = '#8a6a52'
+    ctx.font = '34px system-ui, "Microsoft YaHei", sans-serif'
+    ctx.fillText('目标：' + store.settings.dreamSchool, cx, 850)
+  }
+  // 底部口号
+  ctx.fillStyle = 'rgba(138, 106, 82, 0.75)'
+  ctx.font = '26px system-ui, "Microsoft YaHei", sans-serif'
+  ctx.fillText('小熊蕃茄 PomoCub · 高考生的专注学伴', cx, H - 70)
+}
+
+async function copyShare(): Promise<void> {
+  const cv = shareCanvas.value
+  if (!cv) return
+  try {
+    const blob: Blob = await new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob null'))), 'image/png'))
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+    store.say('cheer', '已复制到剪贴板，去粘贴吧！')
+  } catch {
+    store.say('info', '复制失败，试试「保存图片」')
+  }
+}
+
+function saveShare(): void {
+  const cv = shareCanvas.value
+  if (!cv) return
+  const a = document.createElement('a')
+  a.href = cv.toDataURL('image/png')
+  a.download = `pomocub-打卡-${localDayKey()}.png`
+  a.click()
+  store.say('cheer', '图片已保存')
+}
 
 // ---------- 日报 / 周报 ----------
 const reportTab = ref<'day' | 'week'>('day')
@@ -295,12 +423,13 @@ async function markFp(d: DistractionRecord): Promise<void> {
 }
 
 async function refresh(): Promise<void> {
-  const [today, subj, tr, personal, cal] = await Promise.all([
+  const [today, subj, tr, personal, cal, wk] = await Promise.all([
     api.statsToday(),
     api.statsSubject(),
     api.statsTrend(7),
     api.statsPersonal(),
-    api.statsCalendar()
+    api.statsCalendar(),
+    api.statsWeek()
   ])
   summary.value = today.summary
   intercepted.value = today.intercepted
@@ -309,6 +438,10 @@ async function refresh(): Promise<void> {
   dists.value = (await api.distractionsToday()).filter((d) => d.kind !== 'away' || d.durationSec >= 60)
   rec.value = personal
   calendar.value = cal
+  weekRows.value = wk.rows
+  weekStart.value = wk.weekStart
+  calib.value = calibrateEstimates(await api.listTasks(), store.subjects)
+  drawShare()
 }
 
 onMounted(refresh)
@@ -676,4 +809,29 @@ onMounted(refresh)
   color: var(--text-2);
 }
 
+
+/* ---- 周目标 / 校准 / 分享卡（v0.2.5） ---- */
+.wk-start {
+  font-size: 12px;
+  color: var(--text-2, #8a7a6a);
+  font-weight: 400;
+}
+.share-card .sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.share-actions {
+  display: flex;
+  gap: 8px;
+}
+.share-canvas {
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: var(--shadow, 0 6px 24px rgba(120, 80, 40, 0.14));
+  display: block;
+}
 </style>

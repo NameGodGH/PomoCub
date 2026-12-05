@@ -2,7 +2,7 @@
  * 统计聚合纯函数单元测试
  */
 import { describe, expect, it } from 'vitest'
-import { clock, dailyTrend, humanDuration, subjectDistribution, summarizeDay } from '../src/shared/stats'
+import { clock, dailyTrend, humanDuration, subjectDistribution, summarizeDay, weekStartKey, weeklySubjectProgress } from '../src/shared/stats'
 import type { DistractionRecord, PomodoroRecord, Task } from '../src/shared/types'
 
 function pomo(partial: Partial<PomodoroRecord>): PomodoroRecord {
@@ -152,5 +152,64 @@ describe('格式化', () => {
     expect(clock(65)).toBe('01:05')
     expect(clock(3661)).toBe('01:01:01')
     expect(clock(-5)).toBe('00:00')
+  })
+})
+
+describe('weekStartKey', () => {
+  it('周一返回当天，周日回退 6 天', () => {
+    expect(weekStartKey(new Date('2026-12-07T12:00:00'))).toBe('2026-12-07') // 周一
+    expect(weekStartKey(new Date('2026-12-13T12:00:00'))).toBe('2026-12-07') // 周日
+    expect(weekStartKey(new Date('2026-12-06T12:00:00'))).toBe('2026-11-30') // 周日（前一周）
+  })
+})
+
+describe('weeklySubjectProgress', () => {
+  const subjects = [
+    { id: 1, name: '数学', color: '#e85d4c' },
+    { id: 2, name: '英语', color: '#4c8de8' }
+  ]
+  const monday = new Date('2026-12-07T12:00:00')
+
+  function p(subjectId: number | null, dayKey: string, status = 'completed') {
+    return { subjectId, dayKey, status }
+  }
+
+  it('只统计本周且完成且有科目的番茄', () => {
+    const r = weeklySubjectProgress(
+      [
+        p(1, '2026-12-07'),
+        p(1, '2026-12-08'),
+        p(1, '2026-12-06'), // 上周不算
+        p(2, '2026-12-08', 'abandoned'), // 放弃不算
+        p(null, '2026-12-08') // 未分科目不算
+      ],
+      subjects,
+      { '1': 5, '2': 1 },
+      monday
+    )
+    expect(r.weekStart).toBe('2026-12-07')
+    const math = r.rows.find((x) => x.subjectId === 1)!
+    const en = r.rows.find((x) => x.subjectId === 2)!
+    expect(math.done).toBe(2)
+    expect(math.pct).toBeCloseTo(0.4)
+    expect(en.done).toBe(0)
+    expect(en.pct).toBe(0)
+  })
+
+  it('goal<=0 的科目不出现', () => {
+    const r = weeklySubjectProgress([p(1, '2026-12-07')], subjects, { '1': 0 }, monday)
+    expect(r.rows).toHaveLength(0)
+  })
+
+  it('pct 封顶 1，rows 按完成度降序', () => {
+    const r = weeklySubjectProgress(
+      [p(1, '2026-12-07'), p(1, '2026-12-07'), p(1, '2026-12-07'), p(2, '2026-12-07')],
+      subjects,
+      { '1': 2, '2': 2 },
+      monday
+    )
+    expect(r.rows[0].subjectId).toBe(1)
+    expect(r.rows[0].pct).toBe(1)
+    expect(r.rows[1].pct).toBe(0.5)
   })
 })

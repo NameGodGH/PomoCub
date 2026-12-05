@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 import { api, onPcEvent } from '../api'
 import type { RestRemindPayload } from '../../../shared/rest-reminder'
 import type { AppSettings, PomodoroSnapshot, Subject, Task } from '../../../shared/types'
+import type { WeekSubjectRow } from '../../../shared/stats'
 import { defaultSettings } from '../../../shared/types'
 
 export interface BearBubble {
@@ -18,6 +19,8 @@ export const useAppStore = defineStore('app', {
     settings: defaultSettings() as AppSettings,
     snapshot: null as PomodoroSnapshot | null,
     subjects: [] as Subject[],
+    weekRows: [] as WeekSubjectRow[],
+    weekStart: '',
     todayTasks: [] as Task[],
     allTasks: [] as Task[],
     bubble: null as BearBubble | null,
@@ -52,6 +55,14 @@ export const useAppStore = defineStore('app', {
       this.todayTasks = today
       this.allTasks = all
       this.snapshot = await api.snapshot()
+      await this.loadWeek()
+    },
+
+    /** 本周科目目标进度（无目标时 rows 为空） */
+    async loadWeek() {
+      const wk = await api.statsWeek()
+      this.weekRows = wk.rows
+      this.weekStart = wk.weekStart
     },
 
     async refreshTasks() {
@@ -62,6 +73,8 @@ export const useAppStore = defineStore('app', {
 
     async patchSettings(patch: Partial<AppSettings>) {
       this.settings = await api.patchSettings(patch)
+      // 周目标可能在设置里被改过，顺手刷新
+      await this.loadWeek()
     },
 
     say(kind: BearBubble['kind'], message: string, ttl = 4200) {
