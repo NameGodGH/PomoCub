@@ -178,15 +178,17 @@ export class CompanionService {
       }
       if (req.method === 'POST' && url === '/visits') {
         this.lastSeenAt = new Date()
-        let raw = ''
+        const chunks: Buffer[] = []
         let size = 0
         req.on('data', (c: Buffer) => {
           size += c.length
-          if (size <= 4 * 1024 * 1024) raw += c.toString('utf8')
+          // 收集 Buffer 最后一次性解码：逐段 toString 会把跨 chunk 的多字节
+          // UTF-8 字符（如中文窗口标题/IDN 域名）截断成乱码
+          if (size <= 4 * 1024 * 1024) chunks.push(c)
         })
         req.on('end', () => {
           try {
-            const parsed = JSON.parse(raw) as { rows?: unknown }
+            const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { rows?: unknown }
             if (!this.statsEnabled) {
               // 统计已关：ack 成功让扩展清空积压（关闭期间的数据不留）
               reply(200, { ok: true, inserted: 0, rejected: 0, disabled: true })
@@ -261,8 +263,6 @@ export class CompanionService {
   }
 
   status(): CompanionStatus {
-    const bridgeJsonPath = path.join(this.bridgeDir, COMPANION_HOST_NAME + '.json')
-    void bridgeJsonPath
     // 注册状态查注册表是异步的；这里给同步近似值由 register/unregister 维护，
     // 设置页用 async statusAsync() 拿准确值。
     return {

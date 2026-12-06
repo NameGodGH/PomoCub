@@ -61,7 +61,7 @@ export function registerIpc(ctx: IpcContext): void {
       app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
     }
     if (patch.floatClickThrough !== undefined) windows.setFloatClickThrough(patch.floatClickThrough)
-    if (patch.webStatsEnabled !== undefined) ctx.companion.setEnabled(patch.webStatsEnabled)
+    // webStatsEnabled 由 onSettingsChanged 里 companion.setEnabled 统一生效（备份导入路径同样覆盖）
     if (patch.floatEnabled === false) windows.hideFloat()
     if (patch.floatEnabled === true) windows.showFloat()
     return next

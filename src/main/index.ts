@@ -239,6 +239,7 @@ async function main(): Promise<void> {
       tray.setClickThroughActive(s.floatClickThrough === true)
       tray.setDailyGoal(s.dailyGoalPomodoros)
       restReminder?.apply(s.restReminder)
+      companion.setEnabled(s.webStatsEnabled !== false)
       windows.broadcast('settings-changed', s)
     },
     checkUpdate: (manual) => runUpdateCheck(manual)

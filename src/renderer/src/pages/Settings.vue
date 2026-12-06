@@ -552,6 +552,8 @@ async function companionRegister(): Promise<void> {
   try {
     companion.value = await api.companionRegister()
     store.say('cheer', '已写入注册表，去浏览器加载扩展吧！')
+  } catch {
+    store.say('info', '注册失败了：检查一下端口是否被占用，或者重启应用再试')
   } finally {
     companionBusy.value = false
   }
@@ -562,6 +564,8 @@ async function companionUnregister(): Promise<void> {
   try {
     companion.value = await api.companionUnregister()
     store.say('info', '已清理浏览器注册')
+  } catch {
+    store.say('info', '清理失败了：稍后再试一次')
   } finally {
     companionBusy.value = false
   }
