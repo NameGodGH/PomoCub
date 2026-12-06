@@ -66,8 +66,8 @@ describe('CompanionService 桥接', () => {
     expect(hostCmd).toContain('ELECTRON_RUN_AS_NODE=1')
     // 不经 PowerShell 中转：孙进程 stdin/stdout 直通是 native messaging 的命脉
     expect(hostCmd).not.toContain('-EncodedCommand')
-    // exe / host.js 路径带引号直调
-    expect(hostCmd).toMatch(/"[^"\r\n]+\.exe" "[^"\r\n]+\.js"/)
+    // exe / host.js 路径带引号直调（execPath 后缀随平台，只断言引号包裹形态）
+    expect(hostCmd).toMatch(/"[^"\r\n]+" "[^"\r\n]+\.js"/)
     const base = 'http://127.0.0.1:' + bridge.port
     // 无 token → 401（端口只绑本机，token 双保险）
     expect((await fetch(base + '/ping')).status).toBe(401)
