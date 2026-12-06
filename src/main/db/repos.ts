@@ -497,17 +497,26 @@ export const notesRepo = {
 export const webVisitsRepo = {
   /** 批量入库（已过 sanitizeVisitRow 校验），返回插入条数 */
   insertBatch(db: DB, rows: Array<{ domain: string; startedAt: string; durationSec: number; dayKey: string }>): number {
+    // 事务 + OR IGNORE：要么整批入库要么全不入（扩展只在收到 ok 后清 buffer，
+    // 半批+重发=重复行）；UNIQUE 索引把崩溃重发的重复行直接吞掉，返回真实入库数
     let n = 0
-    for (const r of rows) {
-      run(db,
-        'INSERT INTO web_visits (domain, started_at, duration_sec, day_key) VALUES (?, ?, ?, ?)',
-        r.domain, r.startedAt, r.durationSec, r.dayKey
-      )
-      n++
+    try {
+      run(db, 'BEGIN')
+      for (const r of rows) {
+        const res = run(db,
+          'INSERT OR IGNORE INTO web_visits (domain, started_at, duration_sec, day_key) VALUES (?, ?, ?, ?)',
+          r.domain, r.startedAt, r.durationSec, r.dayKey
+        )
+        n += res.changes
+      }
+      // 滚动清理：统计卡与日报都只用当天数据，只留最近 8 天（当天+7 天余量），防止表无限膨胀
+      const cutoff = localDayKey(new Date(Date.now() - 8 * 24 * 60 * 60 * 1000))
+      run(db, 'DELETE FROM web_visits WHERE day_key < ?', cutoff)
+      run(db, 'COMMIT')
+    } catch (e) {
+      try { run(db, 'ROLLBACK') } catch { /* 事务已不在，忽略 */ }
+      throw e
     }
-    // 滚动清理：统计卡与日报都只用当天数据，只留最近 8 天（当天+7 天余量），防止表无限膨胀
-    const cutoff = localDayKey(new Date(Date.now() - 8 * 24 * 60 * 60 * 1000))
-    run(db, 'DELETE FROM web_visits WHERE day_key < ?', cutoff)
     return n
   },
 

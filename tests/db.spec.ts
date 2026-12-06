@@ -253,6 +253,23 @@ describe('webVisitsRepo', () => {
     expect(webVisitsRepo.countAll(db)).toBe(3)
   })
 
+  it('insertBatch 幂等：重复行（崩溃重发）被 UNIQUE 索引吞掉，返回真实入库数', () => {
+    const now = new Date().toISOString()
+    const key = localDayKey()
+    const batch = [
+      { domain: 'a.com', startedAt: now, durationSec: 10, dayKey: key },
+      { domain: 'b.com', startedAt: now, durationSec: 20, dayKey: key }
+    ]
+    expect(webVisitsRepo.insertBatch(db, batch)).toBe(2)
+    // 同一批重发：全被 UNIQUE 吞掉
+    expect(webVisitsRepo.insertBatch(db, batch)).toBe(0)
+    // 部分重复：只有新行入库
+    expect(webVisitsRepo.insertBatch(db, [
+      { domain: 'b.com', startedAt: now, durationSec: 20, dayKey: key },
+      { domain: 'c.com', startedAt: now, durationSec: 30, dayKey: key }
+    ])).toBe(1)
+    expect(webVisitsRepo.byDay(db, key).length).toBe(3)
+  })
   it('insertBatch 滚动清理：写入时清除 8 天前的历史残留数据', () => {
     const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
     const oldKey = localDayKey(oldDate)

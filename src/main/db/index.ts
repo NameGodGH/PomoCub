@@ -99,6 +99,14 @@ CREATE TABLE IF NOT EXISTS web_visits (
   day_key TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_web_visits_day ON web_visits(day_key);
+
+/* 幂等防护：扩展崩溃重发同一批会产生完全相同的 (domain, started_at, duration_sec)，
+ * UNIQUE 索引让 insertBatch 用 INSERT OR IGNORE 直接吞掉；先清历史重复，
+ * 否则老库上 CREATE UNIQUE INDEX 会因已有重复行而失败、应用无法启动 */
+DELETE FROM web_visits WHERE id NOT IN (
+  SELECT MIN(id) FROM web_visits GROUP BY domain, started_at, duration_sec
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_web_visits_row ON web_visits(domain, started_at, duration_sec);
 `
 
 /** 打开（或复用）数据库连接并执行迁移 */
