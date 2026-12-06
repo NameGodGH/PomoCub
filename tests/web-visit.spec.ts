@@ -19,6 +19,7 @@ import {
   companionNativeHostManifest
 } from '../src/main/services/companion-files'
 import type { WebVisitRecord } from '../src/shared/types'
+import { defaultSettings } from '../src/shared/types'
 
 describe('normalizeDomain', () => {
   it('http(s) 网页取域名，去 www 保子域', () => {
@@ -123,5 +124,12 @@ describe('COMPANION_PORTS', () => {
   it('10 个候选端口且都在私有端口段', () => {
     expect(COMPANION_PORTS.length).toBe(10)
     for (const p of COMPANION_PORTS) expect(p).toBeGreaterThan(1024)
+  })
+})
+
+describe('webStatsEnabled 开关', () => {
+  it('默认开启；设置合并后可关闭', () => {
+    expect(defaultSettings().webStatsEnabled).toBe(true)
+    expect({ ...defaultSettings(), webStatsEnabled: false }.webStatsEnabled).toBe(false)
   })
 })

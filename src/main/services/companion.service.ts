@@ -51,6 +51,8 @@ export class CompanionService {
   private port = 0
   private token = ''
   private lastSeenAt: Date | null = null
+  /** 网站统计总开关：关闭时 /visits 直接 ack 丢弃（扩展侧视为已送达，清空积压） */
+  private statsEnabled = true
   private stopped = false
 
   constructor(private readonly deps: CompanionDeps) {}
@@ -64,6 +66,12 @@ export class CompanionService {
   }
 
   /** 启动桥接 HTTP + 落盘扩展/主机文件（不动注册表——注册必须用户在设置里显式点） */
+  /** 设置页开关实时生效：true=照常入库；false=拒绝入库（ack 丢弃积压） */
+  setEnabled(v: boolean): void {
+    this.statsEnabled = v
+    this.deps.log?.info('[companion] statsEnabled=' + String(v))
+  }
+
   async start(): Promise<void> {
     this.stopped = false
     await this.materializeFiles()
@@ -177,6 +185,11 @@ export class CompanionService {
         req.on('end', () => {
           try {
             const parsed = JSON.parse(raw) as { rows?: unknown }
+            if (!this.statsEnabled) {
+              // 统计已关：ack 成功让扩展清空积压（关闭期间的数据不留）
+              reply(200, { ok: true, inserted: 0, rejected: 0, disabled: true })
+              return
+            } // stats disabled ack
             const rows = Array.isArray(parsed.rows) ? (parsed.rows as RawVisitRow[]) : []
             const clean: CleanVisitRow[] = []
             for (const r of rows.slice(0, 2000)) {

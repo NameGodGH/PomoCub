@@ -246,6 +246,8 @@
       </p>
       <div class="rows">
         <span>状态：{{ companionLabel }}</span>
+        <span>统计开关：<button class="btn small" @click="f.webStatsEnabled = !f.webStatsEnabled">
+          {{ f.webStatsEnabled ? '✅ 统计中（点此关闭）' : '⏸ 已关闭（点此开启）' }}</button></span>
       </div>
       <div class="sys-actions">
         <button class="btn" :disabled="companionBusy" @click="companionRegister">🧩 写入浏览器注册（Chrome + Edge）</button>
@@ -256,7 +258,7 @@
       <p class="hint">
         三步上手：①点「写入浏览器注册」②点「打开扩展文件夹」，在浏览器地址栏输入 chrome://extensions（Edge 用 edge://extensions），
         打开「开发者模式」→「加载已解压的扩展程序」选这个文件夹 ③回来点「刷新状态」，显示「已连接」就成功了。
-        注册信息只写在本机当前用户的注册表，点「清理注册」即可完全移除。
+        注册信息只写在本机当前用户的注册表，点「清理注册」即可完全移除。 关闭「统计开关」可随时暂停记录（关闭期间的浏览不留数据）。
       </p>
     </section>
   </div>

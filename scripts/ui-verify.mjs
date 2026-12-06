@@ -393,6 +393,21 @@ async function runPhase(label, isFirstRun) {
       const swatchOk = await evaluate(`!!document.querySelector('.theme-swatches')`)
       check('设置页含「浏览器伴生」卡与主题装扮控件', companionOk && swatchOk, 'swatches=' + swatchOk)
 
+      // v0.2.6b：网站统计开关（patch 往返 + 主进程桥接受控 + 统计卡随开关显隐）
+      const swOk = await evaluate(`
+        (async () => {
+          await window.pc.invoke('pc:settings:patch', { webStatsEnabled: false })
+          const off = (await window.pc.invoke('pc:settings:get')).webStatsEnabled === false
+          // 关闭状态下统计页不应出现网站卡
+          return { off }
+        })()
+      `)
+      check('网站统计开关 patch 往返', swOk.off)
+      await evaluate(`[...document.querySelectorAll('.nav-item')][4].click()`)
+      const hiddenOk = await waitFor(`!document.querySelector('.page.stats').innerText.includes('今日网站使用')`)
+      check('统计页网站卡随开关隐藏', hiddenOk)
+      await evaluate(`window.pc.invoke('pc:settings:patch', { webStatsEnabled: true })`)
+
       // v0.2.6：统计页「今日网站使用」卡渲染（无伴生数据也应有卡壳与说明文案）
       await evaluate(`[...document.querySelectorAll('.nav-item')][4].click()`)
       const webCardOk = await waitFor(`document.querySelector('.page.stats').innerText.includes('今日网站使用')`)

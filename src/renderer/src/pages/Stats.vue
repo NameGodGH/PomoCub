@@ -38,8 +38,8 @@
       </div>
     </div>
 
-    <!-- 网站使用（伴生扩展，一期只统计） -->
-    <div class="card block web">
+    <!-- 网站使用（伴生扩展，一期只统计；设置里可关） -->
+    <div class="card block web" v-if="store.settings.webStatsEnabled !== false">
       <div class="sec-head">
         <h3>🌐 今日网站使用</h3>
         <span class="wk-start" v-if="webTotalText">共 {{ webTotalText }}</span>

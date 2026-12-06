@@ -227,6 +227,8 @@ export interface AppSettings {
   colorTheme: ColorThemeId
   /** 悬浮窗小熊装扮，见 FLOAT_DRESSES */
   floatDress: FloatDressId
+  /** 网站使用统计总开关（伴生扩展；关闭后桥接拒绝入库并丢弃积压） */
+  webStatsEnabled: boolean
 }
 
 /* ============ 内置名单库（进程名统一小写） ============ */
@@ -385,7 +387,8 @@ export function defaultSettings(): AppSettings {
     subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP },
     subjectWeeklyGoals: {},
     colorTheme: 'cream',
-    floatDress: 'none'
+    floatDress: 'none',
+    webStatsEnabled: true
   }
 }
 

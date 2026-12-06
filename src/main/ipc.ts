@@ -61,6 +61,7 @@ export function registerIpc(ctx: IpcContext): void {
       app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
     }
     if (patch.floatClickThrough !== undefined) windows.setFloatClickThrough(patch.floatClickThrough)
+    if (patch.webStatsEnabled !== undefined) ctx.companion.setEnabled(patch.webStatsEnabled)
     if (patch.floatEnabled === false) windows.hideFloat()
     if (patch.floatEnabled === true) windows.showFloat()
     return next

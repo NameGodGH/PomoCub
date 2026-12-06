@@ -217,6 +217,7 @@ async function main(): Promise<void> {
 
   /* ---------- 浏览器伴生（网站统计桥；注册动作留给设置页显式触发） ---------- */
   const companion = new CompanionService({ db: getDb(), userDataDir: () => app.getPath('userData'), log })
+  companion.setEnabled(settings.webStatsEnabled !== false)
   await companion.start().catch((e) => log.warn('[companion] start failed: ' + String(e)))
 
   registerIpc({
