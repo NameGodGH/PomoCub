@@ -409,7 +409,8 @@ export function registerIpc(ctx: IpcContext): void {
     }
     try {
       db.exec('BEGIN IMMEDIATE')
-      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects']) {
+      // web_visits 不进备份（一期只留当天，也不入 payload），恢复后清空保持「回到备份时刻」语义
+      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects', 'web_visits']) {
         db.exec(`DELETE FROM ${t}`)
       }
       db.exec('DELETE FROM active_state') // 运行时状态不随备份走

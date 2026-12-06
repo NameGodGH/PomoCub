@@ -505,6 +505,9 @@ export const webVisitsRepo = {
       )
       n++
     }
+    // 滚动清理：统计卡与日报都只用当天数据，只留最近 8 天（当天+7 天余量），防止表无限膨胀
+    const cutoff = localDayKey(new Date(Date.now() - 8 * 24 * 60 * 60 * 1000))
+    run(db, 'DELETE FROM web_visits WHERE day_key < ?', cutoff)
     return n
   },
 

@@ -74,8 +74,10 @@ export class CompanionService {
 
   async start(): Promise<void> {
     this.stopped = false
-    await this.materializeFiles()
+    // 先起 HTTP 再落盘：bridge.json 里的 port 字段取自 this.port，
+    // 顺序反了会把 port:0 写进 bridge.json，扩展的 host.js 永远连不上。
     this.port = await this.listenOnFreePort()
+    await this.materializeFiles()
     this.deps.log?.info('[companion] bridge listening on 127.0.0.1:' + this.port)
   }
 

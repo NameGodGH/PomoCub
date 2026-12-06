@@ -6,10 +6,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openDatabase, closeDatabase } from '../src/main/db'
+import { openDatabase, closeDatabase, run } from '../src/main/db'
 import type { DB } from '../src/main/db'
 import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo } from '../src/main/db/repos'
-import { defaultSettings } from '../src/shared/types'
+import { defaultSettings, localDayKey } from '../src/shared/types'
 import type { PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
 let dir = ''
@@ -251,5 +251,20 @@ describe('webVisitsRepo', () => {
     expect(day.length).toBe(2)
     expect(day[0]).toMatchObject({ domain: 'bilibili.com', durationSec: 600, dayKey: '2026-12-06' })
     expect(webVisitsRepo.countAll(db)).toBe(3)
+  })
+
+  it('insertBatch 滚动清理：写入时清除 8 天前的历史残留数据', () => {
+    const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000)
+    const oldKey = localDayKey(oldDate)
+    // 裸 SQL 塞入模拟清理功能上线前的历史残留（insertBatch 自带清理，塞不进旧数据）
+    run(db, 'INSERT INTO web_visits (domain, started_at, duration_sec, day_key) VALUES (?, ?, ?, ?)',
+      'old.com', oldDate.toISOString(), 5, oldKey)
+    expect(webVisitsRepo.byDay(db, oldKey).length).toBe(1)
+    // 插入今天的数据触发滚动清理
+    webVisitsRepo.insertBatch(db, [
+      { domain: 'new.com', startedAt: new Date().toISOString(), durationSec: 6, dayKey: localDayKey() }
+    ])
+    expect(webVisitsRepo.byDay(db, oldKey).length).toBe(0)
+    expect(webVisitsRepo.byDay(db, localDayKey()).length).toBe(1)
   })
 })
