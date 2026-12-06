@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS active_state (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS web_visits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  domain TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  duration_sec INTEGER NOT NULL DEFAULT 0,
+  day_key TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_web_visits_day ON web_visits(day_key);
 `
 
 /** 打开（或复用）数据库连接并执行迁移 */

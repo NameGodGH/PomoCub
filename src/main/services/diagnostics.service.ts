@@ -13,6 +13,7 @@ export interface DbCounts {
   pomodoros: number
   distractions: number
   notes: number
+  webVisits: number
 }
 
 export interface DiagnosticsInput {
@@ -49,7 +50,7 @@ export function buildDiagnosticsReport(input: DiagnosticsInput): string {
   lines.push('—— 数据规模（仅条数，不含内容）——')
   lines.push(
     `任务 ${input.counts.tasks} 条 · 科目 ${input.counts.subjects} 条 · 番茄 ${input.counts.pomodoros} 条 · ` +
-      `分心记录 ${input.counts.distractions} 条 · 速记 ${input.counts.notes} 条`
+      `分心记录 ${input.counts.distractions} 条 · 速记 ${input.counts.notes} 条 · 网站 ${input.counts.webVisits} 条`
   )
   lines.push('')
   lines.push('—— 日志尾部（最近 200 行）——')

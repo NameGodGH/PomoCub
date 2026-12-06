@@ -130,6 +130,51 @@ export interface TodaySummary {
   taskDone: number
 }
 
+/* ============ 网站访问（伴生扩展一期：仅统计，不拦截） ============ */
+
+export interface WebVisitRecord {
+  id: number
+  domain: string
+  startedAt: string
+  durationSec: number
+  dayKey: string
+}
+
+/* ============ 主题装扮（v0.2.6） ============ */
+
+export type ColorThemeId = 'cream' | 'sakura' | 'mint' | 'ocean' | 'ink'
+
+export interface ColorThemeDef {
+  id: ColorThemeId
+  name: string
+  /** 两个主色，设置页色板展示用 */
+  swatches: [string, string]
+}
+
+export const COLOR_THEMES: ColorThemeDef[] = [
+  { id: 'cream', name: '奶油橘', swatches: ['#ff6b57', '#ffb65c'] },
+  { id: 'sakura', name: '樱花粉', swatches: ['#f27ba6', '#ffc2d6'] },
+  { id: 'mint', name: '薄荷绿', swatches: ['#3cae8f', '#a8dcc8'] },
+  { id: 'ocean', name: '海盐蓝', swatches: ['#4c8ce8', '#93c2f7'] },
+  { id: 'ink', name: '墨染灰', swatches: ['#63636e', '#b6b6c2'] }
+]
+
+export type FloatDressId = 'none' | 'cap' | 'scarf' | 'headset' | 'flower'
+
+export interface FloatDressDef {
+  id: FloatDressId
+  name: string
+  emoji: string
+}
+
+export const FLOAT_DRESSES: FloatDressDef[] = [
+  { id: 'none', name: '素熊', emoji: '' },
+  { id: 'cap', name: '学士帽', emoji: '🎓' },
+  { id: 'scarf', name: '小围巾', emoji: '🧣' },
+  { id: 'headset', name: '耳机', emoji: '🎧' },
+  { id: 'flower', name: '小红花', emoji: '🌸' }
+]
+
 /* ============ 设置 ============ */
 
 export interface AppSettings {
@@ -177,6 +222,11 @@ export interface AppSettings {
   subjectWhitelistMap: Record<string, string[]>
   /** 科目周目标：subjectId(字符串键) → 每周番茄数（0/缺省 = 不设目标） */
   subjectWeeklyGoals: Record<string, number>
+  /* 主题装扮（v0.2.6） */
+  /** 配色主题，见 COLOR_THEMES */
+  colorTheme: ColorThemeId
+  /** 悬浮窗小熊装扮，见 FLOAT_DRESSES */
+  floatDress: FloatDressId
 }
 
 /* ============ 内置名单库（进程名统一小写） ============ */
@@ -333,7 +383,9 @@ export function defaultSettings(): AppSettings {
     theme: 'auto',
     onboardingDone: false,
     subjectWhitelistMap: { ...SUBJECT_WHITELIST_MAP },
-    subjectWeeklyGoals: {}
+    subjectWeeklyGoals: {},
+    colorTheme: 'cream',
+    floatDress: 'none'
   }
 }
 

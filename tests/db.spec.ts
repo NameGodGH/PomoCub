@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openDatabase, closeDatabase } from '../src/main/db'
 import type { DB } from '../src/main/db'
-import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo } from '../src/main/db/repos'
+import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo } from '../src/main/db/repos'
 import { defaultSettings } from '../src/shared/types'
 import type { PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
@@ -236,5 +236,20 @@ describe('stateRepo（崩溃恢复）', () => {
     stateRepo.saveActive(db, { status: 'focusing' })
     stateRepo.saveActive(db, null)
     expect(stateRepo.loadActive(db)).toBeNull()
+  })
+})
+
+describe('webVisitsRepo', () => {
+  it('批量插入 / 按天查询 / 计数回环', () => {
+    const n = webVisitsRepo.insertBatch(db, [
+      { domain: 'bilibili.com', startedAt: '2026-12-06T02:00:00.000Z', durationSec: 600, dayKey: '2026-12-06' },
+      { domain: 'zhihu.com', startedAt: '2026-12-06T03:00:00.000Z', durationSec: 300, dayKey: '2026-12-06' },
+      { domain: 'bilibili.com', startedAt: '2026-12-05T09:00:00.000Z', durationSec: 120, dayKey: '2026-12-05' }
+    ])
+    expect(n).toBe(3)
+    const day = webVisitsRepo.byDay(db, '2026-12-06')
+    expect(day.length).toBe(2)
+    expect(day[0]).toMatchObject({ domain: 'bilibili.com', durationSec: 600, dayKey: '2026-12-06' })
+    expect(webVisitsRepo.countAll(db)).toBe(3)
   })
 })

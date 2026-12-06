@@ -26,6 +26,8 @@ export interface DailyReport {
   wanderText: string
   /** 严格模式挡屏提醒次数 */
   forcedCount: number
+  /** 网站使用段（可选，仅伴生扩展上报时有） */
+  web?: { top: Array<{ domain: string; text: string }>; totalText: string }
   /** 最投入的学科（已带名称），最多两条 */
   topSubjects: Array<{ name: string; text: string }>
   quote: Quote
@@ -37,6 +39,8 @@ export interface DailyReportInput {
   /** 学科分布（subjectId 已换成名称），按秒数降序 */
   subjects: Array<{ name: string; seconds: number; count: number }>
   distractions: DistractionRecord[]
+  /** 网站使用段（伴生扩展统计；扩展未连接或缺省时不出现） */
+  web?: { top: Array<{ domain: string; text: string }>; totalText: string }
 }
 
 export function buildDailyReport(input: DailyReportInput): DailyReport {
@@ -55,6 +59,7 @@ export function buildDailyReport(input: DailyReportInput): DailyReport {
     forcedCount: forced.length,
     topSubjects: subjects.slice(0, 2).map((s) => ({ name: s.name, text: humanDuration(s.seconds) })),
     quote: quoteOfDay(dayKey),
+    web: input.web,
   }
 }
 
@@ -69,6 +74,10 @@ export function formatDailyReport(r: DailyReport): string {
   if (r.wanderCount > 0) lines.push(`走神 ${r.wanderCount} 次（共 ${r.wanderText}），下次铃响了先回来坐好`)
   else lines.push(`一次都没走神，定力很稳 👏`)
   if (r.forcedCount > 0) lines.push(`挡屏提醒 ${r.forcedCount} 次`)
+  if (r.web && r.web.top.length > 0) {
+    lines.push(`网站使用（伴生扩展统计）：${r.web.top.map((w) => `${w.domain} ${w.text}`).join('、')}，共 ${r.web.totalText}`)
+    lines.push('数字只是给你看的，想少刷的时候小熊陪你一起 🌱')
+  }
   lines.push(`「${r.quote.text}」——${r.quote.author}`)
   return lines.join('\n')
 }

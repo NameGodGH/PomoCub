@@ -7,7 +7,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
 import { all, get, run } from './db'
-import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
+import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
@@ -17,6 +17,7 @@ import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
 import { log } from './logger'
 import { buildDiagnosticsReport, type DbCounts } from './services/diagnostics.service'
 import { checkForUpdate, type UpdateCheckResult } from './services/update.service'
+import type { CompanionService } from './services/companion.service'
 import { hashPassword, verifyPassword } from './services/password.service'
 import { emptyExamReport, type ExamReport } from '../shared/exam'
 import { latestFinishedBetween } from './db/repos'
@@ -39,6 +40,8 @@ export interface IpcContext {
   checkUpdate: (manual: boolean) => Promise<UpdateCheckResult>
   /** 就寝锁（主进程装配后注入） */
   sleepGuard: { snooze: (minutes: number, dayKey: string) => void; dismissToday: (dayKey: string) => void }
+  /** 浏览器伴生（网站统计桥接） */
+  companion: CompanionService
 }
 
 export type { StartPayload }
@@ -283,6 +286,8 @@ export function registerIpc(ctx: IpcContext): void {
     return { trend: dailyTrend(pomos, days, keys) }
   })
 
+  /** 今天的网站访问（伴生扩展，一期只统计不拦截） */
+  ipcMain.handle('pc:stats:web', () => ({ records: webVisitsRepo.byDay(db, localDayKey()) }))
   ipcMain.handle('pc:stats:records', (_e, limit = 50) => pomodorosRepo.listRecent(db, limit))
   ipcMain.handle('pc:stats:personal', () => pomodorosRepo.records(db))
 
@@ -447,6 +452,12 @@ export function registerIpc(ctx: IpcContext): void {
     }
   })
 
+  /* ---------- 浏览器伴生 ---------- */
+  ipcMain.handle('pc:companion:status', () => ctx.companion.statusAsync())
+  ipcMain.handle('pc:companion:register', () => ctx.companion.register())
+  ipcMain.handle('pc:companion:unregister', () => ctx.companion.unregister())
+  ipcMain.handle('pc:companion:open-folder', () => shell.openPath(ctx.companion.extensionDir))
+
   /* ---------- 诊断日志（隐私承诺：只含版本/开关/条数/日志文本，绝无内容数据） ---------- */
   ipcMain.handle('pc:diagnostics:export', async () => {
     const cnt = (t: string): number => get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM ' + t)?.c ?? 0
@@ -455,7 +466,8 @@ export function registerIpc(ctx: IpcContext): void {
       subjects: cnt('subjects'),
       pomodoros: cnt('pomodoros'),
       distractions: cnt('distractions'),
-      notes: cnt('notes')
+      notes: cnt('notes'),
+      webVisits: cnt('web_visits')
     }
     let tail: string[] = []
     try {

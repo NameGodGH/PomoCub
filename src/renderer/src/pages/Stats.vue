@@ -38,6 +38,25 @@
       </div>
     </div>
 
+    <!-- 网站使用（伴生扩展，一期只统计） -->
+    <div class="card block web">
+      <div class="sec-head">
+        <h3>🌐 今日网站使用</h3>
+        <span class="wk-start" v-if="webTotalText">共 {{ webTotalText }}</span>
+      </div>
+      <div v-if="webTop.length === 0" class="empty">
+        装好浏览器伴生扩展后，这里会如实记录各网站的停留时长（无痕模式不计）。
+      </div>
+      <div class="dist" v-else>
+        <div class="dist-row" v-for="w in webTop" :key="w.domain">
+          <span class="d-name">{{ w.domain }}</span>
+          <div class="d-bar"><i :style="{ width: webBar(w) + '%' }"></i></div>
+          <span class="d-val">{{ w.text }}</span>
+        </div>
+      </div>
+      <p class="hint">小熊只是记下来，不会拦你 —— 看见了，就是改变的开始。</p>
+    </div>
+
     <!-- 打卡日历 -->
     <div class="card block cal">
       <div class="sec-head">
@@ -197,6 +216,8 @@ import { localDayKey, daysUntilGaokao } from '../../../shared/types'
 import type { WeekSubjectRow } from '../../../shared/stats'
 import { calibrateEstimates } from '../../../shared/calibration'
 import type { CalibrationRow } from '../../../shared/calibration'
+import { topWebDomains, webReportSection } from '../../../shared/web-visit'
+import type { WebVisitRecord } from '../../../shared/web-visit'
 
 const store = useAppStore()
 const summary = ref({ focusCount: 0, focusSeconds: 0, abandonCount: 0, wanderCount: 0, wanderSeconds: 0, forcedCount: 0 })
@@ -310,6 +331,19 @@ function saveShare(): void {
 // ---------- 日报 / 周报 ----------
 const reportTab = ref<'day' | 'week'>('day')
 
+// ---------- 网站使用（伴生扩展） ----------
+const web = ref<WebVisitRecord[]>([])
+const webTop = computed(() =>
+  topWebDomains(web.value, 6).map((t) => ({ domain: t.domain, seconds: t.seconds, text: humanDuration(t.seconds) }))
+)
+const webTotalText = computed(() =>
+  web.value.length === 0 ? '' : humanDuration(web.value.reduce((a, v) => a + v.durationSec, 0))
+)
+function webBar(w: { seconds: number }): number {
+  const max = webTop.value[0]?.seconds ?? 1
+  return Math.max(4, Math.round((w.seconds / max) * 100))
+}
+
 const dailyReport = computed(() =>
   buildDailyReport({
     dayKey: localDayKey(),
@@ -324,7 +358,8 @@ const dailyReport = computed(() =>
       taskTotal: store.todayTasks.length
     },
     subjects: dist.value.map((d) => ({ name: subjName(d.subjectId), seconds: d.seconds, count: d.count })),
-    distractions: dists.value
+    distractions: dists.value,
+    web: webReportSection(web.value) ?? undefined
   })
 )
 
@@ -443,13 +478,14 @@ async function markFp(d: DistractionRecord): Promise<void> {
 }
 
 async function refresh(): Promise<void> {
-  const [today, subj, tr, personal, cal, wk] = await Promise.all([
+  const [today, subj, tr, personal, cal, wk, webs] = await Promise.all([
     api.statsToday(),
     api.statsSubject(),
     api.statsTrend(7),
     api.statsPersonal(),
     api.statsCalendar(),
-    api.statsWeek()
+    api.statsWeek(),
+    api.statsWeb()
   ])
   summary.value = today.summary
   intercepted.value = today.intercepted
@@ -460,6 +496,7 @@ async function refresh(): Promise<void> {
   calendar.value = cal
   weekRows.value = wk.rows
   weekStart.value = wk.weekStart
+  web.value = webs.records
   calib.value = calibrateEstimates(await api.listTasks(), store.subjects)
   drawShare()
 }

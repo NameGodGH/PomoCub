@@ -12,6 +12,7 @@ import type {
   TodaySummary
 } from '../../shared/types'
 import type { ForegroundInfo, StartPayload } from '../../shared/types'
+import type { WebVisitRecord, CompanionStatus } from '../../shared/web-visit'
 
 export const api = {
   /* 设置 */
@@ -107,6 +108,11 @@ export const api = {
         progress: number
       }>
     }>('pc:stats:calendar'),
+  statsWeb: () => window.pc.invoke<{ records: WebVisitRecord[] }>('pc:stats:web'),
+  companionStatus: () => window.pc.invoke<CompanionStatus>('pc:companion:status'),
+  companionRegister: () => window.pc.invoke<CompanionStatus>('pc:companion:register'),
+  companionUnregister: () => window.pc.invoke<CompanionStatus>('pc:companion:unregister'),
+  companionOpenFolder: () => window.pc.invoke<string>('pc:companion:open-folder'),
   exportCsv: () => window.pc.invoke<{ ok: boolean; path?: string; error?: string }>('pc:export:csv'),
 
   /* 补记 */

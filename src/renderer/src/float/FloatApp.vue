@@ -17,7 +17,7 @@
     <!-- 头部（拖动区） -->
     <div class="f-head drag">
       <div class="f-head-row">
-        <span class="f-bear">🐻</span>
+        <span class="f-bear">🐻<i v-if="dress" class="f-dress">{{ dress }}</i></span>
         <span class="f-title" v-if="mode === 'timer'">专注中</span>
         <span class="f-title" v-else>今日计划 {{ doneCount }}/{{ todayTasks.length }}</span>
         <span class="f-goal" v-if="settings.dailyGoalPomodoros > 0" :class="{ hit: (snapshot?.completedToday ?? 0) >= settings.dailyGoalPomodoros }">🍅{{ snapshot?.completedToday ?? 0 }}/{{ settings.dailyGoalPomodoros }}</span>
@@ -70,7 +70,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, onPcEvent } from '../api'
 import { clock } from '../../../shared/stats'
-import { daysUntilGaokao, defaultSettings } from '../../../shared/types'
+import { daysUntilGaokao, defaultSettings, FLOAT_DRESSES } from '../../../shared/types'
 import { resolveClickThroughMode } from '../../../shared/float-clickthrough'
 import type { AppSettings, PomodoroSnapshot, Task } from '../../../shared/types'
 
@@ -126,6 +126,27 @@ onBeforeUnmount(() => {
   if (ctThrottle !== null) clearTimeout(ctThrottle)
 })
 
+/* ---- 主题：悬浮窗是独立窗口（同 html），自己设 data-theme / data-color ---- */
+function prefersDark(): boolean {
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+}
+
+function applyFloatTheme(): void {
+  const t = settings.value.theme
+  const dark = t === 'dark' || (t === 'auto' && prefersDark())
+  const el = document.documentElement
+  el.setAttribute('data-theme', dark ? 'dark' : 'light')
+  el.setAttribute('data-color', settings.value.colorTheme ?? 'cream')
+}
+
+watch(
+  () => [settings.value.theme, settings.value.colorTheme],
+  () => applyFloatTheme(),
+  { immediate: true }
+)
+
+const dress = computed(() => FLOAT_DRESSES.find((d) => d.id === settings.value.floatDress)?.emoji ?? '')
+
 const days = computed(() => {
   try {
     return daysUntilGaokao(settings.value.gaokaoDate)
@@ -166,6 +187,7 @@ onMounted(async () => {
   document.documentElement.style.background = 'transparent'
   document.body.style.background = 'transparent'
   settings.value = await api.getSettings()
+  applyFloatTheme()
   snapshot.value = await api.snapshot()
   todayTasks.value = await api.listToday()
   // 科目颜色映射（轻量拉取）
@@ -239,6 +261,17 @@ body {
 
 .f-bear {
   font-size: 15px;
+  position: relative;
+}
+
+.f-dress {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
 }
 
 .f-title {

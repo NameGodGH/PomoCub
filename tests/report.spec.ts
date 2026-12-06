@@ -145,3 +145,24 @@ describe('buildWeeklyReport', () => {
     expect(text).toContain(r.quote.author)
   })
 })
+
+describe('formatDailyReport · 网站使用段', () => {
+  const base = {
+    dayKey: '2026-12-06',
+    summary: summary({ focusCount: 2, focusSeconds: 3000 }),
+    subjects: [],
+    distractions: []
+  }
+  it('有伴生数据时输出网站行与温和提示', () => {
+    const text = formatDailyReport(
+      buildDailyReport({ ...base, web: { top: [{ domain: 'bilibili.com', text: '30 分钟' }], totalText: '45 分钟' } })
+    )
+    expect(text).toContain('网站使用（伴生扩展统计）')
+    expect(text).toContain('bilibili.com 30 分钟')
+    expect(text).toContain('共 45 分钟')
+  })
+  it('没有伴生数据时不出现网站行', () => {
+    const text = formatDailyReport(buildDailyReport(base))
+    expect(text).not.toContain('网站使用')
+  })
+})

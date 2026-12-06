@@ -25,7 +25,8 @@ import type {
   Subject,
   Task,
   TaskIntercept,
-  TimerMode
+  TimerMode,
+  WebVisitRecord,
 } from '../../shared/types'
 
 const now = () => new Date().toISOString()
@@ -491,6 +492,35 @@ export const notesRepo = {
   }
 }
 
+/* ===================== 网站访问（伴生扩展一期） ===================== */
+
+export const webVisitsRepo = {
+  /** 批量入库（已过 sanitizeVisitRow 校验），返回插入条数 */
+  insertBatch(db: DB, rows: Array<{ domain: string; startedAt: string; durationSec: number; dayKey: string }>): number {
+    let n = 0
+    for (const r of rows) {
+      run(db,
+        'INSERT INTO web_visits (domain, started_at, duration_sec, day_key) VALUES (?, ?, ?, ?)',
+        r.domain, r.startedAt, r.durationSec, r.dayKey
+      )
+      n++
+    }
+    return n
+  },
+
+  /** 某天全部访问记录（日报/统计） */
+  byDay(db: DB, dayKey: string): WebVisitRecord[] {
+    return all<WebVisitRecord>(db,
+      'SELECT id, domain, started_at AS startedAt, duration_sec AS durationSec, day_key AS dayKey FROM web_visits WHERE day_key = ? ORDER BY id',
+      dayKey
+    )
+  },
+
+  /** 全库条数（诊断仅计数用） */
+  countAll(db: DB): number {
+    return get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM web_visits')?.c ?? 0
+  }
+}
 /* ===================== 设置 ===================== */
 
 export const settingsRepo = {

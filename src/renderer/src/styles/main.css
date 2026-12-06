@@ -41,6 +41,57 @@
   --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
 }
 
+
+/* ---- 主题色板（data-color；cream 为默认不覆写） ---- */
+[data-color='sakura'] {
+  --primary: #f27ba6;
+  --primary-deep: #e05f8c;
+  --primary-soft: #ffe4ee;
+  --accent: #ffc2d6;
+}
+[data-color='mint'] {
+  --primary: #3cae8f;
+  --primary-deep: #2e9a78;
+  --primary-soft: #dff2ec;
+  --accent: #a8dcc8;
+}
+[data-color='ocean'] {
+  --primary: #4c8ce8;
+  --primary-deep: #3a76cc;
+  --primary-soft: #e0ebfc;
+  --accent: #93c2f7;
+}
+[data-color='ink'] {
+  --primary: #63636e;
+  --primary-deep: #52525c;
+  --primary-soft: #e8e8ec;
+  --accent: #b6b6c2;
+}
+/* 深色模式下的柔和色要压暗，色相跟随主题色 */
+[data-theme='dark'][data-color='sakura'] {
+  --primary: #f27ba6;
+  --primary-deep: #e05f8c;
+  --primary-soft: #452c36;
+  --accent: #ffc2d6;
+}
+[data-theme='dark'][data-color='mint'] {
+  --primary: #3cae8f;
+  --primary-deep: #2e9a78;
+  --primary-soft: #23423a;
+  --accent: #a8dcc8;
+}
+[data-theme='dark'][data-color='ocean'] {
+  --primary: #4c8ce8;
+  --primary-deep: #3a76cc;
+  --primary-soft: #26344d;
+  --accent: #93c2f7;
+}
+[data-theme='dark'][data-color='ink'] {
+  --primary: #9a9aa6;
+  --primary-deep: #84848f;
+  --primary-soft: #34343b;
+  --accent: #b6b6c2;
+}
 * {
   box-sizing: border-box;
   margin: 0;

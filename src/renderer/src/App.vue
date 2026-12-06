@@ -97,7 +97,7 @@ const bubbleIcon = computed(() => {
 
 // 主题跟随设置
 watch(
-  () => [store.settings.theme, prefersDark()],
+  () => [store.settings.theme, store.settings.colorTheme, prefersDark()],
   () => applyTheme(),
   { immediate: false }
 )
@@ -109,7 +109,9 @@ function prefersDark(): boolean {
 function applyTheme(): void {
   const t = store.settings.theme
   const dark = t === 'dark' || (t === 'auto' && prefersDark())
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+  const el = document.documentElement
+  el.setAttribute('data-theme', dark ? 'dark' : 'light')
+  el.setAttribute('data-color', store.settings.colorTheme ?? 'cream')
 }
 
 function onOnboardingDone(): void {

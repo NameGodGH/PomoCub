@@ -11,6 +11,7 @@ import { createSqliteStore } from './store.sqlite'
 import { PomodoroEngine } from './services/pomodoro.service'
 import { MonitorService } from './services/monitor.service'
 import { SleepGuardService } from './services/sleep-guard.service'
+import { CompanionService } from './services/companion.service'
 import { RestReminderService } from './services/rest-reminder.service'
 import { nowMinutes } from '../shared/sleep'
 import { TrayService } from './services/tray.service'
@@ -214,11 +215,16 @@ async function main(): Promise<void> {
   })
   restReminder.apply(settings.restReminder)
 
+  /* ---------- 浏览器伴生（网站统计桥；注册动作留给设置页显式触发） ---------- */
+  const companion = new CompanionService({ db: getDb(), userDataDir: () => app.getPath('userData'), log })
+  await companion.start().catch((e) => log.warn('[companion] start failed: ' + String(e)))
+
   registerIpc({
     db: getDb(),
     engine,
     monitor,
     windows,
+    companion,
     getSettings: () => settings,
     saveSettings: (patch) => {
       settings = { ...settings, ...patch }

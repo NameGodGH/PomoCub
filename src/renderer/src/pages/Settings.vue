@@ -200,6 +200,30 @@
             <option value="dark">深色（夜学护眼）</option>
           </select>
         </label>
+        <div class="theme-swatches">
+          <span class="ts-label">主题色</span>
+          <button
+            v-for="c in COLOR_THEMES"
+            :key="c.id"
+            class="swatch"
+            :class="{ on: f.colorTheme === c.id }"
+            :title="c.name"
+            @click="f.colorTheme = c.id"
+          >
+            <i :style="{ background: c.swatches[0] }"></i><i :style="{ background: c.swatches[1] }"></i>
+            <span>{{ c.name }}</span>
+          </button>
+        </div>
+        <div class="theme-swatches">
+          <span class="ts-label">悬浮窗装扮</span>
+          <button
+            v-for="d in FLOAT_DRESSES"
+            :key="d.id"
+            class="dress"
+            :class="{ on: f.floatDress === d.id }"
+            @click="f.floatDress = d.id"
+          >{{ d.emoji || '🐻' }} {{ d.name }}</button>
+        </div>
         <label class="chk"><input type="checkbox" v-model="f.autoLaunch" @change="save" />开机自动启动（驻留托盘）</label>
       </div>
       <div class="sys-actions">
@@ -213,6 +237,28 @@
         快捷键（MVP 固定）：Alt+Shift+S 开始/暂停 · Alt+Shift+Q 快速添加 · Alt+Shift+N 速记 · Alt+Shift+M 呼出主界面。
       </p>
     </section>
+
+    <!-- 浏览器伴生（一期：只统计，不拦截） -->
+    <section class="card">
+      <h3>🌐 浏览器伴生（Beta）</h3>
+      <p class="hint">
+        装一个小扩展，小熊就能把各网站的浏览时长写进每日日报——只统计、不拦截、不联网上传，无痕模式不计。支持同一台电脑上的 Chrome 与 Edge。
+      </p>
+      <div class="rows">
+        <span>状态：{{ companionLabel }}</span>
+      </div>
+      <div class="sys-actions">
+        <button class="btn" :disabled="companionBusy" @click="companionRegister">🧩 写入浏览器注册（Chrome + Edge）</button>
+        <button class="btn" :disabled="companionBusy" @click="companionUnregister">🧹 清理注册</button>
+        <button class="btn" @click="companionOpenFolder">📂 打开扩展文件夹</button>
+        <button class="btn" @click="companionRefresh">🔄 刷新状态</button>
+      </div>
+      <p class="hint">
+        三步上手：①点「写入浏览器注册」②点「打开扩展文件夹」，在浏览器地址栏输入 chrome://extensions（Edge 用 edge://extensions），
+        打开「开发者模式」→「加载已解压的扩展程序」选这个文件夹 ③回来点「刷新状态」，显示「已连接」就成功了。
+        注册信息只写在本机当前用户的注册表，点「清理注册」即可完全移除。
+      </p>
+    </section>
   </div>
 </template>
 
@@ -221,6 +267,8 @@ import { onBeforeUnmount, computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import type { AppSettings, ForegroundInfo } from '../../../shared/types'
+import { COLOR_THEMES, FLOAT_DRESSES } from '../../../shared/types'
+import type { CompanionStatus } from '../../../shared/web-visit'
 
 const store = useAppStore()
 const fg = ref<ForegroundInfo | null>(null)
@@ -478,8 +526,52 @@ async function rerunOnboarding(): Promise<void> {
   await store.patchSettings({ onboardingDone: false })
 }
 
+/* ---------- 浏览器伴生 ---------- */
+const companion = ref<CompanionStatus | null>(null)
+const companionBusy = ref(false)
+const companionLabel = computed(() => {
+  const c = companion.value
+  if (!c) return '未检测'
+  if (c.connected) return '已连接（扩展正在上报）'
+  if (c.registeredChrome || c.registeredEdge) return '已写入注册，等浏览器装上扩展并打开网页'
+  return '未注册'
+})
+
+async function companionRefresh(): Promise<void> {
+  try {
+    companion.value = await api.companionStatus()
+  } catch {
+    companion.value = null
+  }
+}
+
+async function companionRegister(): Promise<void> {
+  companionBusy.value = true
+  try {
+    companion.value = await api.companionRegister()
+    store.say('cheer', '已写入注册表，去浏览器加载扩展吧！')
+  } finally {
+    companionBusy.value = false
+  }
+}
+
+async function companionUnregister(): Promise<void> {
+  companionBusy.value = true
+  try {
+    companion.value = await api.companionUnregister()
+    store.say('info', '已清理浏览器注册')
+  } finally {
+    companionBusy.value = false
+  }
+}
+
+async function companionOpenFolder(): Promise<void> {
+  await api.companionOpenFolder()
+}
+
 onMounted(async () => {
   pcVersion.value = await api.getVersion()
+  void companionRefresh()
 })
 </script>
 
@@ -623,5 +715,62 @@ section h3 {
 
 .sys-actions {
   margin: 12px 0 8px;
+}
+
+.theme-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ts-label {
+  font-size: 12px;
+  color: var(--text-2);
+  min-width: 76px;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--border);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 4px 10px 4px 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.swatch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.swatch i + i {
+  margin-left: -8px;
+}
+
+.swatch.on {
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
+.dress {
+  border: 2px solid var(--border);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.dress.on {
+  border-color: var(--primary);
+  font-weight: 700;
 }
 </style>

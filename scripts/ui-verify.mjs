@@ -375,6 +375,29 @@ async function runPhase(label, isFirstRun) {
       const weekCardOk = await waitFor(`document.querySelector('.page.stats').innerText.includes('本周科目目标')`)
       check('统计页周目标卡渲染', weekCardOk)
 
+      // v0.2.6：主题色板（patch colorTheme → html data-color 真实生效）
+      const themeOk = await evaluate(`
+        (async () => {
+          await window.pc.invoke('pc:settings:patch', { colorTheme: 'sakura' })
+          await new Promise((r) => setTimeout(r, 500))
+          const c = document.documentElement.getAttribute('data-color')
+          await window.pc.invoke('pc:settings:patch', { colorTheme: 'cream' })
+          return { ok: c === 'sakura', after: c }
+        })()
+      `)
+      check('主题色板（patch sakura → html data-color）', themeOk.ok, 'after=' + themeOk.after)
+
+      // v0.2.6：设置页含「浏览器伴生」卡 + 主题色板/装扮控件
+      await evaluate(`[...document.querySelectorAll('.nav-item')][5].click()`)
+      const companionOk = await waitFor(`document.querySelector('.page.settings').innerText.includes('浏览器伴生')`)
+      const swatchOk = await evaluate(`!!document.querySelector('.theme-swatches')`)
+      check('设置页含「浏览器伴生」卡与主题装扮控件', companionOk && swatchOk, 'swatches=' + swatchOk)
+
+      // v0.2.6：统计页「今日网站使用」卡渲染（无伴生数据也应有卡壳与说明文案）
+      await evaluate(`[...document.querySelectorAll('.nav-item')][4].click()`)
+      const webCardOk = await waitFor(`document.querySelector('.page.stats').innerText.includes('今日网站使用')`)
+      check('统计页「今日网站使用」卡渲染', webCardOk)
+
       // 5. 悬浮窗显示目标大学
       const floatOk = await evaluate(`
         (async () => {

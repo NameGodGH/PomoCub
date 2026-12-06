@@ -17,7 +17,7 @@ function input(over: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
     arch: 'x64',
     osRelease: '10.0.22631',
     settings,
-    counts: { tasks: 12, subjects: 5, pomodoros: 34, distractions: 7, notes: 3 },
+    counts: { tasks: 12, subjects: 5, pomodoros: 34, distractions: 7, notes: 3, webVisits: 2 },
     logTailLines: ['[log] 第一行', '[log] 第二行'],
     ...over
   }
@@ -41,6 +41,7 @@ describe('buildDiagnosticsReport', () => {
     expect(r).toContain('应用版本：0.2.0')
     expect(r).toContain('win32 x64 · 10.0.22631')
     expect(r).toContain('任务 12 条')
+    expect(r).toContain('网站 2 条')
     expect(r).toContain('[log] 第一行')
     expect(r).toContain('Electron 33.4.11 · Node 20.18.0')
   })
