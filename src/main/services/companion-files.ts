@@ -50,11 +50,19 @@ export const COMPANION_BACKGROUND_JS = "/* 小熊蕃茄伴生扩展 —— 后�
 export const COMPANION_HOST_JS = "#!/usr/bin/env node\n/* 小熊蕃茄 Native Messaging 主机（纯 Node，无第三方依赖）\n * stdin/stdout 走 Chrome Native Messaging 4 字节小端长度帧；\n * 收到消息后转发给本机 127.0.0.1:<port> 的桥接 HTTP（token 见 bridge.json）。\n */\n'use strict'\nvar fs = require('fs')\nvar path = require('path')\nvar http = require('http')\n\nvar port = 0\nvar token = ''\ntry {\n  var b = JSON.parse(fs.readFileSync(path.join(__dirname, 'bridge.json'), 'utf8'))\n  port = Number(b.port) || 0\n  token = String(b.token || '')\n} catch (e) { /* bridge.json 不在：稍后以 no-bridge 应答 */ }\n\nfunction send(obj) {\n  var buf = Buffer.from(JSON.stringify(obj), 'utf8')\n  var head = Buffer.alloc(4)\n  head.writeUInt32LE(buf.length, 0)\n  try { process.stdout.write(head); process.stdout.write(buf) } catch (e) { /* 管道关闭 */ }\n}\n\nfunction call(method, reqPath, body) {\n  return new Promise(function (resolve) {\n    var data = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8')\n    var headers = { 'x-pomocub-token': token }\n    if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length }\n    var req = http.request({ host: '127.0.0.1', port: port, path: reqPath, method: method, headers: headers, timeout: 4000 }, function (res) {\n      var chunks = []\n      res.on('data', function (c) { chunks.push(c) })\n      res.on('end', function () {\n        var out = null\n        try { out = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch (e) {}\n        resolve({ status: res.statusCode, body: out })\n      })\n    })\n    req.on('error', function (e) { resolve({ status: 0, error: String((e && e.message) || e) }) })\n    req.on('timeout', function () { req.destroy(); resolve({ status: 0, error: 'timeout' }) })\n    if (data) req.write(data)\n    req.end()\n  })\n}\n\nvar queue = Promise.resolve()\nfunction handle(msg) {\n  queue = queue.then(function () { return handleOne(msg) }).catch(function () {})\n}\n\nfunction handleOne(msg) {\n  if (!port) { send({ ok: false, error: 'no-bridge' }); return }\n  if (msg && msg.kind === 'visits' && Array.isArray(msg.rows)) {\n    return call('POST', '/visits', { rows: msg.rows }).then(function (r) {\n      send({ kind: 'visits', ok: r.status === 200, accepted: r.body && r.body.inserted, status: r.status })\n    })\n  }\n  if (msg && msg.kind === 'ping') {\n    return call('GET', '/ping').then(function (r) {\n      send({ kind: 'ping', ok: r.status === 200, status: r.status })\n    })\n  }\n  send({ ok: false, error: 'unknown-kind' })\n}\n\nvar pending = Buffer.alloc(0)\nprocess.stdin.on('data', function (chunk) {\n  pending = Buffer.concat([pending, chunk])\n  while (pending.length >= 4) {\n    var len = pending.readUInt32LE(0)\n    if (len <= 0 || len > 64 * 1024 * 1024) { process.exit(1) }\n    if (pending.length < 4 + len) break\n    var msg\n    try { msg = JSON.parse(pending.slice(4, 4 + len).toString('utf8')) } catch (e) { process.exit(1) }\n    pending = pending.slice(4 + len)\n    handle(msg)\n  }\n})\nprocess.stdin.on('end', function () { process.exit(0) })\n// 让 Node 心跳不挂死：无输入 10 分钟自动退出（由浏览器按需再拉起）\nsetTimeout(function () { process.exit(0) }, 10 * 60 * 1000).unref()\n"
 
 /** Native Messaging 主机 host.cmd：用小熊蕃茄自带的 Electron 运行时以 node 模式跑 host.js */
-export function companionHostCmd(exePath: string): string {
+export function companionHostCmd(exePath: string, hostJsPath: string): string {
+  // cmd.exe 按系统 ANSI 代码页（中文 Windows = GBK）解析 .cmd 文件，直接写
+  // UTF-8 的 exe 路径会把「小熊蕃茄」读成乱码 → 找不到可执行文件，桥接全断。
+  // 首行 @echo off 是纯 ASCII（GBK 兼容），chcp 65001 切到 UTF-8 之后，后续
+  // 行按 UTF-8 解码，中文 exe 路径得以直写。文件须以 UTF-8 无 BOM + CRLF 落盘。
+  // 不用 PowerShell -EncodedCommand 包装：实测 PS 中转在管道直通场景下不可
+  // 靠（孙进程 stdin/stdout 丢失），而 native messaging 的帧恰恰走这两根
+  // 管道。chcp 输出必须 >nul 吞掉——stdout 是 4 字节长度帧管道，杂字节即毁帧。
   return [
     '@echo off',
+    'chcp 65001 >nul',
     'set "ELECTRON_RUN_AS_NODE=1"',
-    '"' + exePath + '" "%~dp0host.js"',
+    '"' + exePath + '" "' + hostJsPath + '"',
     ''
   ].join('\r\n')
 }

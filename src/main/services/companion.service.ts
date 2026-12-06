@@ -109,7 +109,7 @@ export class CompanionService {
     const hostCmdPath = path.join(bridgeDir, 'host.cmd')
     await fsp.writeFile(bridgeJsonPath, JSON.stringify({ port: this.port, token: this.token, hostName: COMPANION_HOST_NAME }, null, 2), 'utf8')
     await fsp.writeFile(path.join(bridgeDir, 'host.js'), COMPANION_HOST_JS, 'utf8')
-    await fsp.writeFile(hostCmdPath, companionHostCmd(process.execPath), 'utf8')
+    await fsp.writeFile(hostCmdPath, companionHostCmd(process.execPath, path.join(bridgeDir, 'host.js')), 'utf8')
     await fsp.writeFile(path.join(bridgeDir, COMPANION_HOST_NAME + '.json'), companionNativeHostManifest(hostCmdPath), 'utf8')
 
     await fsp.writeFile(path.join(extDir, 'manifest.json'), companionExtensionManifest(), 'utf8')

@@ -58,6 +58,16 @@ describe('CompanionService 桥接', () => {
     expect(bridge.port).toBe(st.port)
     expect(bridge.token.length).toBeGreaterThanOrEqual(24)
     expect(bridge.hostName).toBe('com.pomocub.companion')
+    // host.cmd 必须 chcp 65001 切 UTF-8：cmd.exe 按 GBK 解析 .cmd，UTF-8 中文
+    // exe 路径会被读成乱码导致桥接全断（productName「小熊蕃茄」必然出现在安装路径）
+    const hostCmd = readFileSync(join(st.bridgeDir, 'host.cmd'), 'utf8')
+    expect(hostCmd).toMatch(/\r\n/)
+    expect(hostCmd).toContain('chcp 65001 >nul')
+    expect(hostCmd).toContain('ELECTRON_RUN_AS_NODE=1')
+    // 不经 PowerShell 中转：孙进程 stdin/stdout 直通是 native messaging 的命脉
+    expect(hostCmd).not.toContain('-EncodedCommand')
+    // exe / host.js 路径带引号直调
+    expect(hostCmd).toMatch(/"[^"\r\n]+\.exe" "[^"\r\n]+\.js"/)
     const base = 'http://127.0.0.1:' + bridge.port
     // 无 token → 401（端口只绑本机，token 双保险）
     expect((await fetch(base + '/ping')).status).toBe(401)
