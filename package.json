@@ -1,6 +1,6 @@
 {
   "name": "pomocub",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "小熊番茄 PomoCub - 高考生桌面番茄钟与防分心学习工具",
   "main": "./out/main/index.js",
   "author": "PomoCub",
