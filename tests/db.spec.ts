@@ -2,10 +2,11 @@
  * 数据库与仓储层单元测试（临时目录真实 SQLite，非内存桩）
  * 覆盖：科目/任务/番茄记录/分心记录/设置/活动状态 六个仓储。
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Database as SqliteDatabase } from 'node-sqlite3-wasm'
 import { openDatabase, closeDatabase, run } from '../src/main/db'
 import type { DB } from '../src/main/db'
 import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, reviewsRepo } from '../src/main/db/repos'
@@ -382,5 +383,40 @@ describe('tasksRepo.listToday 今日堆积回归', () => {
     tasksRepo.complete(db, b.id)
     const todayList = tasksRepo.listToday(db, addDaysForTest(0))
     expect(todayList.find((x) => x.id === b.id && x.status === 'done')).toBeDefined()
+  })
+})
+
+describe('tasksRepo.estimateMinutes 计划用时', () => {
+  it('create/update 持久化分钟；不传时为 null', () => {
+    const a = tasksRepo.create(db, { title: '英语阅读', estimateMinutes: 45, estimatePomodoros: 2 })
+    expect(tasksRepo.byId(db, a.id)?.estimateMinutes).toBe(45)
+    tasksRepo.update(db, a.id, { estimateMinutes: 60 })
+    expect(tasksRepo.byId(db, a.id)?.estimateMinutes).toBe(60)
+    const b = tasksRepo.create(db, { title: '旧数据风格' })
+    expect(tasksRepo.byId(db, b.id)?.estimateMinutes).toBeNull()
+  })
+
+  it('老库升级自动补 estimate_minutes 列（增量迁移）', () => {
+    closeDatabase()
+    rmSync(dir, { recursive: true, force: true })
+    const legacyDir = mkdtempSync(join(tmpdir(), 'pomocub-legacy-'))
+    dir = legacyDir
+    mkdirSync(join(legacyDir, 'data'), { recursive: true })
+    const legacy = new SqliteDatabase(join(legacyDir, 'data', 'pomocub.db'))
+    legacy.exec(
+      'CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER, title TEXT NOT NULL,' +
+        " note TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'mid', due_date TEXT," +
+        ' estimate_pomodoros INTEGER NOT NULL DEFAULT 1, actual_pomodoros INTEGER NOT NULL DEFAULT 0,' +
+        " status TEXT NOT NULL DEFAULT 'active', intercept TEXT NOT NULL DEFAULT 'follow'," +
+        " repeat_rule TEXT NOT NULL DEFAULT 'none', is_today INTEGER NOT NULL DEFAULT 0, today_date TEXT," +
+        ' sort INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, completed_at TEXT)'
+    )
+    legacy.run("INSERT INTO tasks (title, estimate_pomodoros, created_at) VALUES ('迁移前任务', 3, '2026-12-01T08:00:00+08:00')")
+    legacy.close()
+    const migrated = openDatabase(legacyDir)
+    const t = tasksRepo.listAll(migrated)[0]
+    expect(t.title).toBe('迁移前任务')
+    expect(t.estimatePomodoros).toBe(3)
+    expect(t.estimateMinutes).toBeNull() // 旧数据回退语义
   })
 })

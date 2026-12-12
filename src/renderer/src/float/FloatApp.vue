@@ -59,6 +59,7 @@
         </button>
         <span class="dot" :style="{ background: subjColor(t.subjectId) }"></span>
         <span class="f-item-title">{{ t.title }}</span>
+        <span class="f-item-est">{{ estMin(t) }}</span>
       </div>
       <div v-if="todayTasks.length === 0" class="f-empty no-drag" @click="showMain">今天还没有计划，点这里添加 →</div>
       <div v-else-if="todayTasks.length > 5" class="f-more">还有 {{ todayTasks.length - 5 }} 项…</div>
@@ -154,6 +155,12 @@ const dress = computed(() => FLOAT_DRESSES.find((d) => d.id === settings.value.f
 const dayTick = ref(0)
 const extraDayTimer = setInterval(() => { dayTick.value++ }, 60000)
 onBeforeUnmount(() => clearInterval(extraDayTimer))
+
+/** 任务计划用时标签:分钟字段优先,旧数据回退番茄数×专注时长 */
+function estMin(t: Task): string {
+  const m = t.estimateMinutes ?? t.estimatePomodoros * settings.value.focusMinutes
+  return m + 'min'
+}
 
 const days = computed(() => {
   void dayTick.value
@@ -415,6 +422,14 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.f-item-est {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text-2);
+  opacity: 0.85;
 }
 
 .f-empty {

@@ -19,6 +19,7 @@ function task(partial: Partial<Task>): Task {
     priority: 'mid',
     dueDate: null,
     estimatePomodoros: 2,
+    estimateMinutes: null,
     actualPomodoros: 2,
     status: 'done',
     intercept: 'follow',

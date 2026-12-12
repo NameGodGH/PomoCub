@@ -62,6 +62,7 @@ function memStore(): MemStore {
         priority: 'mid',
         dueDate: null,
         estimatePomodoros: 1,
+        estimateMinutes: null,
         actualPomodoros: 0,
         status: 'active',
         intercept,

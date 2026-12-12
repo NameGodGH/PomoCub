@@ -452,7 +452,7 @@ export function registerIpc(ctx: IpcContext): void {
       insertRows('subjects', payload.subjects, ['id', 'name', 'color', 'sort'])
       insertRows('tasks', payload.tasks, [
         'id', 'subject_id', 'title', 'note', 'priority', 'due_date',
-        'estimate_pomodoros', 'actual_pomodoros', 'status', 'intercept',
+        'estimate_pomodoros', 'estimate_minutes', 'actual_pomodoros', 'status', 'intercept',
         'repeat_rule', 'is_today', 'today_date', 'sort', 'created_at', 'completed_at'
       ])
       insertRows('pomodoros', payload.pomodoros, [

@@ -45,6 +45,8 @@ export interface Task {
   priority: 'high' | 'mid' | 'low'
   dueDate: string | null
   estimatePomodoros: number
+  /** 计划用时（分钟）。null = 旧数据未设置，展示端回退 estimatePomodoros × focusMinutes */
+  estimateMinutes: number | null
   actualPomodoros: number
   status: 'active' | 'done'
   intercept: TaskIntercept

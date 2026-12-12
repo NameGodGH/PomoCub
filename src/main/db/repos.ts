@@ -63,6 +63,7 @@ interface TaskRow {
   priority: string
   due_date: string | null
   estimate_pomodoros: number
+  estimate_minutes: number | null
   actual_pomodoros: number
   status: string
   intercept: string
@@ -83,6 +84,7 @@ function rowToTask(r: TaskRow): Task {
     priority: (r.priority as Task['priority']) ?? 'mid',
     dueDate: r.due_date,
     estimatePomodoros: r.estimate_pomodoros,
+    estimateMinutes: r.estimate_minutes ?? null,
     actualPomodoros: r.actual_pomodoros,
     status: r.status as Task['status'],
     intercept: (r.intercept as TaskIntercept) ?? 'follow',
@@ -125,15 +127,16 @@ export const tasksRepo = {
     const r = run(
       db,
       `INSERT INTO tasks
-        (subject_id, title, note, priority, due_date, estimate_pomodoros, actual_pomodoros,
+        (subject_id, title, note, priority, due_date, estimate_pomodoros, estimate_minutes, actual_pomodoros,
          status, intercept, repeat_rule, is_today, today_date, sort, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?, ?, ?)`,
       input.subjectId ?? null,
       input.title,
       input.note ?? '',
       input.priority ?? 'mid',
       input.dueDate ?? null,
       input.estimatePomodoros ?? 1,
+      input.estimateMinutes ?? null,
       input.intercept ?? 'follow',
       input.repeatRule ?? 'none',
       input.isToday === false ? 0 : 1,
@@ -151,7 +154,7 @@ export const tasksRepo = {
     run(
       db,
       `UPDATE tasks SET subject_id=?, title=?, note=?, priority=?, due_date=?, estimate_pomodoros=?,
-       actual_pomodoros=?, status=?, intercept=?, repeat_rule=?, is_today=?, today_date=?, sort=?,
+       estimate_minutes=?, actual_pomodoros=?, status=?, intercept=?, repeat_rule=?, is_today=?, today_date=?, sort=?,
        completed_at=? WHERE id=?`,
       merged.subjectId,
       merged.title,
@@ -159,6 +162,7 @@ export const tasksRepo = {
       merged.priority,
       merged.dueDate,
       merged.estimatePomodoros,
+      merged.estimateMinutes ?? null,
       merged.actualPomodoros,
       merged.status,
       merged.intercept,

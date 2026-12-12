@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority TEXT NOT NULL DEFAULT 'mid',
   due_date TEXT,
   estimate_pomodoros INTEGER NOT NULL DEFAULT 1,
+  estimate_minutes INTEGER,
   actual_pomodoros INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'active',
   intercept TEXT NOT NULL DEFAULT 'follow',
@@ -129,7 +130,16 @@ export function openDatabase(userDataDir: string): DB {
   db = new SqliteDatabase(join(dataDir, 'pomocub.db'))
   db.exec('PRAGMA journal_mode = WAL;')
   db.exec(SCHEMA)
+  migrate(db)
   return db
+}
+
+/** 增量迁移：CREATE TABLE IF NOT EXISTS 不会给老库补新列，这里按列名检查补齐 */
+function migrate(db: DB): void {
+  const cols = all<{ name: string }>(db, 'PRAGMA table_info(tasks)')
+  if (!cols.some((c) => c.name === 'estimate_minutes')) {
+    db.exec('ALTER TABLE tasks ADD COLUMN estimate_minutes INTEGER')
+  }
 }
 
 export function getDatabase(): DB {

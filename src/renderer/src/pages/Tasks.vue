@@ -30,18 +30,18 @@
           <option value="weekly">每周</option>
         </select>
         <div class="nt-est">
-          <span class="est-label">⏱ 预计要几个番茄？</span>
-          <button type="button" class="est-btn" @click="draft.estimatePomodoros = Math.max(1, draft.estimatePomodoros - 1)">−</button>
-          <b class="est-num">🍅×{{ draft.estimatePomodoros }}</b>
-          <button type="button" class="est-btn" @click="draft.estimatePomodoros = Math.min(20, draft.estimatePomodoros + 1)">＋</button>
-          <span class="est-mins">≈ {{ draft.estimatePomodoros * store.settings.focusMinutes }} 分钟</span>
+          <span class="est-label">⏱ 预计用时</span>
+          <button type="button" class="est-btn" @click="draft.estimateMinutes = Math.max(5, draft.estimateMinutes - 5)">−</button>
+          <b class="est-num">{{ draft.estimateMinutes }} 分钟</b>
+          <button type="button" class="est-btn" @click="draft.estimateMinutes = Math.min(480, draft.estimateMinutes + 5)">＋</button>
+          <span class="est-mins">≈ 🍅×{{ estPomos }}</span>
         </div>
         <label class="today-chk"><input type="checkbox" v-model="draft.isToday" />加入今日</label>
         <button class="btn primary" @click="create">添加</button>
       </div>
       <p class="hint">
-        🍅 1 个番茄 = 一次专注（当前 {{ store.settings.focusMinutes }} 分钟）。不确定就先选 1；
-        做完后小熊会对比「实际用了几个 / 预计几个」，帮你越估越准。
+        ⏱ 用分钟估时间更直观，1 个番茄 = 当前专注时长（{{ store.settings.focusMinutes }} 分钟）。
+        做完后小熊会对比「实际用了几个 / 预计几个」番茄，帮你越估越准。
       </p>
       <p class="hint" v-if="draft.intercept === 'strict'">
         强拦截任务开启时自动切到学霸模式，并按科目放行对应学习软件（如数学→计算器）。
@@ -121,9 +121,12 @@ const draft = reactive({
   priority: 'mid' as 'high' | 'mid' | 'low',
   intercept: 'follow' as Task['intercept'],
   repeatRule: 'none' as Task['repeatRule'],
-  estimatePomodoros: 1,
+  estimateMinutes: 25,
   isToday: true
 })
+
+/** 分钟 → 番茄数（进度统计口径仍用番茄，创建时派生写入） */
+const estPomos = computed(() => Math.max(1, Math.round(draft.estimateMinutes / (store.settings.focusMinutes || 25))))
 
 const newSubject = ref('')
 
@@ -153,14 +156,14 @@ async function create(): Promise<void> {
     store.say('remind', '先写下要做什么，再点添加哦～')
     return
   }
-  const created = await api.createTask({ ...draft, title })
+  const created = await api.createTask({ ...draft, title, estimatePomodoros: estPomos.value })
   if (!created) {
     store.say('remind', '任务创建失败了，小熊记录了错误，请重试一次～')
     return
   }
   draft.title = ''
   await store.refreshTasks()
-  store.say('cheer', `「${title}」已加入清单${draft.isToday ? '和今日待办' : ''}！🍅${created.estimatePomodoros}`)
+  store.say('cheer', `「${title}」已加入清单${draft.isToday ? '和今日待办' : ''}！预计 ${draft.estimateMinutes} 分钟`)
 }
 
 async function toggle(t: Task): Promise<void> {
@@ -260,7 +263,7 @@ async function removeSubject(id: number): Promise<void> {
 
 .est-num {
   font-size: 14px;
-  min-width: 44px;
+  min-width: 64px;
   text-align: center;
 }
 

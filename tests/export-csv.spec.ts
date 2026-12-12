@@ -47,7 +47,7 @@ describe('tasksToCsv', () => {
   it('科目名映射与状态中文', () => {
     const t: Task = {
       id: 1, subjectId: 7, title: '数学卷子', note: '', priority: 'high', dueDate: null,
-      estimatePomodoros: 2, actualPomodoros: 1, status: 'done', intercept: 'follow',
+      estimatePomodoros: 2, estimateMinutes: null, actualPomodoros: 1, status: 'done', intercept: 'follow',
       repeatRule: 'none', isToday: true, todayDate: '2026-12-05', sort: 0,
       createdAt: 'c', completedAt: 'd'
     }
