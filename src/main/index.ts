@@ -353,7 +353,10 @@ function getDb() {
 }
 
 /* ---------- 退出 ---------- */
+let isQuitting = false // app.quit() 会再次触发 before-quit，防重入死循环/僵尸进程
 function quitApp(): void {
+  if (isQuitting) return
+  isQuitting = true
   if (tickTimer) clearInterval(tickTimer)
   monitor?.stop()
   hotkey?.unregisterAll()
@@ -365,6 +368,7 @@ function quitApp(): void {
 }
 
 app.on('before-quit', (e) => {
+  if (isQuitting) return // quitApp 主动发起的退出，放行
   e.preventDefault()
   quitApp()
 })
