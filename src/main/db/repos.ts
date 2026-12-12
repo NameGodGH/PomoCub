@@ -100,13 +100,16 @@ export const tasksRepo = {
     return all<TaskRow>(db, 'SELECT * FROM tasks ORDER BY status, sort DESC, id DESC').map(rowToTask)
   },
 
-  /** 今日待办：标记今日且日期未过期（过期未完成自动仍属于今天） */
+  /** 今日待办：未完成含顺延（过期未完成自动仍属于今天）；已完成只显示今天完成的，
+   *  否则每日重复任务的历史完成实例会在今日列表/任务统计里无限堆积 */
   listToday(db: DB, day = localDayKey()): Task[] {
     return all<TaskRow>(
       db,
-      `SELECT * FROM tasks WHERE is_today = 1 AND (today_date IS NULL OR today_date <= ?)
+      `SELECT * FROM tasks WHERE is_today = 1
+       AND ((status = 'active' AND (today_date IS NULL OR today_date <= ?))
+         OR (status = 'done' AND (today_date IS NULL OR today_date = ?)))
        ORDER BY status, priority = 'high' DESC, sort DESC, id DESC`,
-      day
+      day, day
     ).map(rowToTask)
   },
 

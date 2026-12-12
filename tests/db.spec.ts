@@ -365,3 +365,22 @@ describe('reviewsRepo（艾宾浩斯队列）', () => {
     expect(reviewsRepo.complete(db, r.id, '2027-01-02')).toBeUndefined()
   })
 })
+
+describe('tasksRepo.listToday 今日堆积回归', () => {
+  it('昨日完成的不进今日列表，顺延的未完成仍在', () => {
+    const yesterday = addDaysForTest(-1)
+    const a = tasksRepo.create(db, { title: '每日单词', repeatRule: 'daily', isToday: true, todayDate: yesterday })
+    tasksRepo.complete(db, a.id) // 昨天份完成（并生成明天份）
+    const t = tasksRepo.create(db, { title: '昨天没做完的卷子', isToday: true, todayDate: yesterday })
+    const todayList = tasksRepo.listToday(db, addDaysForTest(0))
+    expect(todayList.find((x) => x.id === a.id)).toBeUndefined() // 历史 done 不堆积
+    expect(todayList.find((x) => x.id === t.id)).toBeDefined() // 顺延 active 仍在
+  })
+
+  it('今天完成的任务在今日列表显示', () => {
+    const b = tasksRepo.create(db, { title: '今天做的题', isToday: true })
+    tasksRepo.complete(db, b.id)
+    const todayList = tasksRepo.listToday(db, addDaysForTest(0))
+    expect(todayList.find((x) => x.id === b.id && x.status === 'done')).toBeDefined()
+  })
+})

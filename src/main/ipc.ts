@@ -292,8 +292,7 @@ export function registerIpc(ctx: IpcContext): void {
 
   /* ---------- 统计 ---------- */
   ipcMain.handle('pc:stats:today', () => {
-    const day = new Date()
-    const dayKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+    const dayKey = localDayKey(new Date())
     const pomos = pomodorosRepo.listByDay(db, dayKey)
     const dists = distractionsRepo.listByDay(db, dayKey)
     const todayTasks = tasksRepo.listToday(db)
