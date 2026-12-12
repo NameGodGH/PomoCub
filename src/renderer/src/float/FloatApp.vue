@@ -150,18 +150,19 @@ watch(
 
 const dress = computed(() => FLOAT_DRESSES.find((d) => d.id === settings.value.floatDress)?.emoji ?? '')
 
+/** 跨天时强制重算倒计时(浮窗无日期守望,60s 心跳足够) */
+const dayTick = ref(0)
+const extraDayTimer = setInterval(() => { dayTick.value++ }, 60000)
+onBeforeUnmount(() => clearInterval(extraDayTimer))
+
 const days = computed(() => {
+  void dayTick.value
   try {
     return daysUntilGaokao(settings.value.gaokaoDate)
   } catch {
     return null
   }
 })
-
-/** 跨天时强制重算倒计时(浮窗无日期守望,60s 心跳足够) */
-const dayTick = ref(0)
-const extraDayTimer = setInterval(() => { dayTick.value++ }, 60000)
-onBeforeUnmount(() => clearInterval(extraDayTimer))
 
 /** 自定义考试(如浙江首考)倒计时 */
 const extraDays = computed(() => {
