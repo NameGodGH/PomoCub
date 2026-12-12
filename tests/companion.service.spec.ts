@@ -116,4 +116,31 @@ describe('CompanionService 桥接', () => {
     expect(j2).toEqual({ ok: true, inserted: 0, rejected: 0, disabled: true })
     expect(webVisitsRepo.byDay(db, localDayKey()).length).toBe(1) // 仍是之前那条
   })
+
+  it('/rules：默认关（空载荷），setBlockContext 后按联动出规则', async () => {
+    await svc.start()
+    const st = svc.status()
+    const base = 'http://127.0.0.1:' + st.port
+    const h = { 'x-pomocub-token': readBridge(st.bridgeDir).token }
+    const p1 = (await (await fetch(base + '/rules', { headers: h })).json()) as { enabled: boolean; rules: unknown[] }
+    expect(p1.enabled).toBe(false)
+    expect(p1.rules).toEqual([])
+    svc.setBlockContext({ enabled: true, domains: ['www.bilibili.com', 'douyu.com'], focusActive: true })
+    const p2 = (await (await fetch(base + '/rules', { headers: h })).json()) as { enabled: boolean; rules: Array<{ condition: { urlFilter: string } }> }
+    expect(p2.enabled).toBe(true)
+    expect(p2.rules.map((r) => r.condition.urlFilter)).toEqual(['||bilibili.com', '||douyu.com'])
+    svc.setBlockContext({ enabled: true, domains: ['bilibili.com'], focusActive: false })
+    const p3 = (await (await fetch(base + '/rules', { headers: h })).json()) as { enabled: boolean; rules: unknown[] }
+    expect(p3.enabled).toBe(false)
+    expect(p3.rules).toEqual([])
+    // 无 token → 401
+    expect((await fetch(base + '/rules')).status).toBe(401)
+  })
+
+  it('blocked.html 随扩展文件落盘（重定向提示页）', async () => {
+    await svc.start()
+    const st = svc.status()
+    const html = readFileSync(join(st.extensionDir, 'blocked.html'), 'utf8')
+    expect(html).toContain('小熊')
+  })
 })

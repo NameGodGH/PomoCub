@@ -33,6 +33,10 @@ if (testDataDir) {
 let settings: AppSettings
 let windows: WindowManager
 let engine: PomodoroEngine
+/** 网站拦截专注状态同步桥(registerApp 里指向 companion.setBlockContext) */
+let syncBlockFocus: ((focusing: boolean) => void) | null = null
+/** 最近一次快照是否专注中(变化才推) */
+let blockFocusing = false
 let monitor: MonitorService
 let tray: TrayService
 let restReminder: RestReminderService | null = null
@@ -219,6 +223,13 @@ async function main(): Promise<void> {
   const companion = new CompanionService({ db: getDb(), userDataDir: () => app.getPath('userData'), log })
   companion.setEnabled(settings.webStatsEnabled !== false)
   await companion.start().catch((e) => log.warn('[companion] start failed: ' + String(e)))
+  syncBlockFocus = (focusing) => {
+    companion.setBlockContext({
+      enabled: settings.webBlockEnabled === true,
+      domains: Array.isArray(settings.webBlocklist) ? settings.webBlocklist : [],
+      focusActive: focusing
+    })
+  }
 
   registerIpc({
     db: getDb(),
@@ -240,6 +251,11 @@ async function main(): Promise<void> {
       tray.setDailyGoal(s.dailyGoalPomodoros)
       restReminder?.apply(s.restReminder)
       companion.setEnabled(s.webStatsEnabled !== false)
+      companion.setBlockContext({
+        enabled: s.webBlockEnabled === true,
+        domains: Array.isArray(s.webBlocklist) ? s.webBlocklist : [],
+        focusActive: blockFocusing
+      })
       windows.broadcast('settings-changed', s)
     },
     checkUpdate: (manual) => runUpdateCheck(manual)
@@ -304,6 +320,11 @@ function toggleStartPause(): void {
 /* ---------- 快照广播 ---------- */
 function onSnapshot(s: PomodoroSnapshot): void {
   windows.broadcast('snapshot', s)
+  const focusing = s.state === 'focusing'
+  if (focusing !== blockFocusing) {
+    blockFocusing = focusing
+    syncBlockFocus?.(focusing)
+  }
   tray.onSnapshot(s)
   if (s.state === 'focusing' && s.mode !== 'stopwatch' && s.totalSeconds > 0) {
     windows.setTaskbarProgress(s.remainSeconds, s.totalSeconds)

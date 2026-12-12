@@ -107,6 +107,18 @@ DELETE FROM web_visits WHERE id NOT IN (
   SELECT MIN(id) FROM web_visits GROUP BY domain, started_at, duration_sec
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_web_visits_row ON web_visits(domain, started_at, duration_sec);
+
+CREATE TABLE IF NOT EXISTS review_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER,
+  subject_id INTEGER,
+  title TEXT NOT NULL,
+  stage INTEGER NOT NULL DEFAULT 1,
+  created_day_key TEXT NOT NULL,
+  due_day_key TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE INDEX IF NOT EXISTS idx_review_due ON review_items(status, due_day_key);
 `
 
 /** 打开（或复用）数据库连接并执行迁移 */

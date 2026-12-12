@@ -7,7 +7,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
 import { all, get, run } from './db'
-import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
+import { distractionsRepo, notesRepo, pomodorosRepo, reviewsRepo, settingsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
@@ -137,7 +137,17 @@ export function registerIpc(ctx: IpcContext): void {
     return tasksRepo.byId(db, p.id)
   })
   ipcMain.handle('pc:tasks:complete', (_e, id: number) => {
+    const prev = tasksRepo.byId(db, id)
     const t = tasksRepo.complete(db, id)
+    // 艾宾浩斯：完成任务 → 自动排第 1 阶段复习（次日到期）
+    if (prev && ctx.getSettings().ebbinghausEnabled !== false) {
+      try {
+        reviewsRepo.enqueueForTask(db, prev, localDayKey())
+        windows.broadcast('reviews-changed')
+      } catch (e) {
+        log.warn('[reviews] enqueue failed: ' + String(e))
+      }
+    }
     windows.broadcast('tasks-changed')
     return t
   })
@@ -234,6 +244,15 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:distractions:by-pomodoro', (_e, id: number) => distractionsRepo.listByPomodoro(db, id))
   ipcMain.handle('pc:distractions:mark-fp', (_e, p: { id: number; flag: boolean }) => {
     distractionsRepo.markFalsePositive(db, p.id, p.flag)
+  })
+
+  /* ---------- 艾宾浩斯复习 ---------- */
+  ipcMain.handle('pc:reviews:due', () => reviewsRepo.dueOn(db, localDayKey()))
+  ipcMain.handle('pc:reviews:scheduled-tomorrow', () => reviewsRepo.scheduledOn(db, localDayKey(new Date(Date.now() + 24 * 60 * 60 * 1000))))
+  ipcMain.handle('pc:reviews:complete', (_e, id: number) => {
+    const r = reviewsRepo.complete(db, id, localDayKey())
+    windows.broadcast('reviews-changed')
+    return r
   })
   ipcMain.handle('pc:monitor:foreground', () => monitor.getForegroundNow())
   ipcMain.handle('pc:monitor:foreign-foreground', () => monitor.getLastForeignForeground())

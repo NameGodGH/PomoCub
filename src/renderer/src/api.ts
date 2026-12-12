@@ -13,6 +13,7 @@ import type {
 } from '../../shared/types'
 import type { ForegroundInfo, StartPayload } from '../../shared/types'
 import type { WebVisitRecord, CompanionStatus } from '../../shared/web-visit'
+import type { ReviewRecord } from '../../shared/types'
 
 export const api = {
   /* 设置 */
@@ -70,6 +71,11 @@ export const api = {
   foregroundNow: () => window.pc.invoke<ForegroundInfo | null>('pc:monitor:foreground'),
   /** 最近一次非自身前台窗口（设置页「拾取刚才的窗口」） */
   lastForeign: () => window.pc.invoke<{ info: ForegroundInfo | null; at: string | null }>('pc:monitor:foreign-foreground'),
+
+  /* 艾宾浩斯复习 */
+  reviewsDue: () => window.pc.invoke<ReviewRecord[]>('pc:reviews:due'),
+  reviewsScheduledTomorrow: () => window.pc.invoke<ReviewRecord[]>('pc:reviews:scheduled-tomorrow'),
+  reviewComplete: (id: number) => window.pc.invoke<ReviewRecord | undefined>('pc:reviews:complete', id),
 
   /* 名单 */
   editList: (list: 'blacklist' | 'whitelist' | 'neutral', add?: string, remove?: string) =>

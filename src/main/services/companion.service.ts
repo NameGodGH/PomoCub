@@ -20,6 +20,7 @@ import { promisify } from 'node:util'
 import type { DB } from '../db'
 import { webVisitsRepo } from '../db/repos'
 import { sanitizeVisitRow, type RawVisitRow, type CleanVisitRow, type CompanionStatus } from '../../shared/web-visit'
+import { buildBlockPayload, type BlockRulePayload } from '../../shared/web-block'
 import {
   COMPANION_PORTS,
   COMPANION_HOST_NAME,
@@ -29,7 +30,8 @@ import {
   COMPANION_HOST_JS,
   companionHostCmd,
   companionNativeHostManifest,
-  COMPANION_EXTENSION_README
+  COMPANION_EXTENSION_README,
+  COMPANION_BLOCKED_HTML
 } from './companion-files'
 
 const execFileP = promisify(execFile)
@@ -53,6 +55,12 @@ export class CompanionService {
   private lastSeenAt: Date | null = null
   /** 网站统计总开关：关闭时 /visits 直接 ack 丢弃（扩展侧视为已送达，清空积压） */
   private statsEnabled = true
+  /** 网站拦截上下文：index.ts 在专注状态/设置变化时推入，/rules 按它出载荷 */
+  private blockCtx: { enabled: boolean; domains: string[]; focusActive: boolean } = {
+    enabled: false,
+    domains: [],
+    focusActive: false
+  }
   private stopped = false
 
   constructor(private readonly deps: CompanionDeps) {}
@@ -71,6 +79,11 @@ export class CompanionService {
     this.statsEnabled = v
     this.deps.log?.info('[companion] statsEnabled=' + String(v))
   }
+  /** 更新拦截上下文（开关/名单/专注状态任意变化时由 index.ts 推入） */
+  setBlockContext(ctx: { enabled: boolean; domains: string[]; focusActive: boolean }): void {
+    this.blockCtx = ctx
+  }
+
 
   async start(): Promise<void> {
     this.stopped = false
@@ -115,6 +128,7 @@ export class CompanionService {
     await fsp.writeFile(path.join(extDir, 'manifest.json'), companionExtensionManifest(), 'utf8')
     await fsp.writeFile(path.join(extDir, 'background.js'), COMPANION_BACKGROUND_JS, 'utf8')
     await fsp.writeFile(path.join(extDir, 'README.txt'), COMPANION_EXTENSION_README, 'utf8')
+    await fsp.writeFile(path.join(extDir, 'blocked.html'), COMPANION_BLOCKED_HTML, 'utf8')
   }
 
   /* ---------- 桥接 HTTP ---------- */
@@ -174,6 +188,12 @@ export class CompanionService {
       if (req.method === 'GET' && url === '/ping') {
         this.lastSeenAt = new Date()
         reply(200, { ok: true, name: COMPANION_HOST_NAME, version: COMPANION_EXTENSION_VERSION })
+        return
+      }
+      if (req.method === 'GET' && url === '/rules') {
+        this.lastSeenAt = new Date()
+        const payload: BlockRulePayload = buildBlockPayload(this.blockCtx)
+        reply(200, payload)
         return
       }
       if (req.method === 'POST' && url === '/visits') {

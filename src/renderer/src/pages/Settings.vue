@@ -56,6 +56,27 @@
         </div>
       </div>
 
+      <div class="web-block">
+        <label class="chk"><input type="checkbox" v-model="f.webBlockEnabled" @change="save" />🌐 专注时拦截名单内网站（需安装浏览器伴生扩展，温和模式即生效）</label>
+        <div class="proc-list">
+          <div class="pl-head">
+            <b>🚫 网站拦截名单</b>
+            <div class="pl-add">
+              <input v-model="webDraft" placeholder="域名 如 bilibili.com" @keydown.enter="addDomain" />
+              <button class="btn small" @click="addDomain">+</button>
+            </div>
+          </div>
+          <div class="pl-items">
+            <span v-for="d in f.webBlocklist" :key="d" class="tag proc">
+              {{ d }}
+              <i @click="removeDomain(d)">×</i>
+            </span>
+            <span v-if="f.webBlocklist.length === 0" class="hint">（空）</span>
+          </div>
+          <p class="hint">填域名即可（自动去掉 https:// 前缀和路径），对它和全部子域名生效。专注中打开会跳到小熊的提醒页，休息时放行。最多 200 条。</p>
+        </div>
+      </div>
+
       <div class="fg-test">
         <button class="btn small" @click="pickForeign" :disabled="sampling > 0">📥 拾取刚才的窗口</button>
         <button class="btn small" @click="sampleIn" :disabled="sampling > 0">⏱ {{ sampling > 0 ? sampling + ' 秒后采样…' : '5 秒后采样' }}</button>
@@ -78,6 +99,15 @@
         <label>自定义考试名 <input v-model="f.extraExamName" placeholder="如：浙江首考" /></label>
         <label>考试日期 <input type="date" v-model="f.extraExamDate" /></label>
         <p class="hint" v-if="f.extraExamName || f.extraExamDate">填好后，今日页会在高考倒计时旁边再显示一块「距离该考试还有 N 天」。</p>
+      </div>
+    </section>
+
+    <!-- 艾宾浩斯复习 -->
+    <section class="card">
+      <h3>🔁 艾宾浩斯复习</h3>
+      <div class="rows">
+        <label class="chk"><input type="checkbox" v-model="f.ebbinghausEnabled" @change="save" />完成任务后按遗忘曲线自动安排复习</label>
+        <p class="hint">开启后每完成一个任务，「今天」页会出现复习卡：第 1、2、4、7、15 天各提醒一次；点「记住了」进入下一阶段，五阶段走完自动毕业。</p>
       </div>
     </section>
 
@@ -271,6 +301,7 @@ import { api } from '../api'
 import type { AppSettings, ForegroundInfo } from '../../../shared/types'
 import { COLOR_THEMES, FLOAT_DRESSES } from '../../../shared/types'
 import type { CompanionStatus } from '../../../shared/web-visit'
+import { normalizeBlockDomain } from '../../../shared/web-block'
 
 const store = useAppStore()
 const fg = ref<ForegroundInfo | null>(null)
@@ -385,6 +416,18 @@ async function syncList(): Promise<void> {
   f.blacklist = s.blacklist
   f.whitelist = s.whitelist
   f.neutral = s.neutral
+}
+
+/* 网站拦截名单（域名在 shared/web-block 里归一化：去协议/路径/端口/www） */
+const webDraft = ref('')
+function addDomain(): void {
+  const d = normalizeBlockDomain(webDraft.value)
+  webDraft.value = ''
+  if (!d) return
+  if (!f.webBlocklist.some((x) => x === d)) f.webBlocklist = [...f.webBlocklist, d]
+}
+function removeDomain(d: string): void {
+  f.webBlocklist = f.webBlocklist.filter((x) => x !== d)
 }
 
 /** 拾取最近一次监测到的非自身前台窗口（点按钮时你正看着小熊，采自己没意义） */

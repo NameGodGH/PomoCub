@@ -11,8 +11,10 @@ import {
   BUILTIN_WHITELIST,
   NEUTRAL_PROCESSES,
   SUBJECT_WHITELIST_MAP,
-  nextGaokaoDate
+  nextGaokaoDate,
+  type ReviewRecord
 } from '../../shared/types'
+import { firstReview, nextReview } from '../../shared/ebbinghaus'
 import type {
   AppSettings,
   Discipline,
@@ -533,6 +535,61 @@ export const webVisitsRepo = {
     return get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM web_visits')?.c ?? 0
   }
 }
+/* ===================== 艾宾浩斯复习 ===================== */
+
+export const reviewsRepo = {
+  /** 任务完成后调用：建第 1 阶段复习项，返回新条目 */
+  enqueueForTask(db: DB, task: { id?: number | null; subjectId?: number | null; title: string }, dayKey: string): ReviewRecord {
+    const p = firstReview(dayKey)
+    const res = run(db,
+      'INSERT INTO review_items (task_id, subject_id, title, stage, created_day_key, due_day_key, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      task.id ?? null, task.subjectId ?? null, task.title, p.stage, dayKey, p.dueDayKey, 'pending'
+    )
+    return this.byId(db, res.lastInsertRowid as number) as ReviewRecord
+  },
+
+  byId(db: DB, id: number): ReviewRecord | undefined {
+    return get<ReviewRecord>(db,
+      'SELECT id, task_id AS taskId, subject_id AS subjectId, title, stage, created_day_key AS createdDayKey, due_day_key AS dueDayKey, status FROM review_items WHERE id = ?',
+      id
+    )
+  },
+
+  /** 某天到期的全部复习项（含过期补露），按到期日升序 */
+  dueOn(db: DB, dayKey: string): ReviewRecord[] {
+    return all<ReviewRecord>(db,
+      'SELECT id, task_id AS taskId, subject_id AS subjectId, title, stage, created_day_key AS createdDayKey, due_day_key AS dueDayKey, status FROM review_items WHERE status = \'pending\' AND due_day_key <= ? ORDER BY due_day_key, id',
+      dayKey
+    )
+  },
+
+  /** 明日预告（仅当天到期的，不含过期） */
+  scheduledOn(db: DB, dayKey: string): ReviewRecord[] {
+    return all<ReviewRecord>(db,
+      'SELECT id, task_id AS taskId, subject_id AS subjectId, title, stage, created_day_key AS createdDayKey, due_day_key AS dueDayKey, status FROM review_items WHERE status = \'pending\' AND due_day_key = ? ORDER BY id',
+      dayKey
+    )
+  },
+
+  /** 完成一次复习：推进到下一阶段或毕业，返回更新后的条目 */
+  complete(db: DB, id: number, todayKey: string): ReviewRecord | undefined {
+    const cur = this.byId(db, id)
+    if (!cur || cur.status !== 'pending') return undefined
+    const nxt = nextReview(cur.stage, todayKey)
+    if (!nxt) {
+      run(db, "UPDATE review_items SET status = 'graduated' WHERE id = ?", id)
+    } else {
+      run(db, 'UPDATE review_items SET stage = ?, due_day_key = ? WHERE id = ?', nxt.stage, nxt.dueDayKey, id)
+    }
+    return this.byId(db, id)
+  },
+
+  /** 全库条数（诊断仅计数用） */
+  countAll(db: DB): number {
+    return get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM review_items')?.c ?? 0
+  }
+}
+
 /* ===================== 设置 ===================== */
 
 export const settingsRepo = {

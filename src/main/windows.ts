@@ -13,6 +13,7 @@ export type BroadcastEvent =
   | { type: 'shield'; data: { action: 'show' | 'hide'; processName?: string } }
   | { type: 'settings-changed'; data: AppSettings }
   | { type: 'tasks-changed'; data?: unknown }
+  | { type: 'reviews-changed'; data?: unknown }
   | { type: 'note-added'; data: { content: string } }
   | { type: 'rest-remind'; data: RestRemindPayload }
   | { type: 'quickadd-done'; data?: unknown }

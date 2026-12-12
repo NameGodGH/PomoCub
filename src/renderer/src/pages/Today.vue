@@ -55,6 +55,28 @@
       </div>
     </div>
 
+    <!-- 艾宾浩斯复习 -->
+    <div v-if="reviews.length" class="card review-card">
+      <div class="tl-head">
+        <h3>🔁 今天该复习</h3>
+        <span class="hint">遗忘曲线安排 · 共 {{ reviews.length }} 项</span>
+      </div>
+      <div class="task-rows">
+        <div v-for="r in reviews" :key="r.id" class="task-row">
+          <span class="dot" :style="{ background: subjectColor(r.subjectId) }"></span>
+          <div class="tr-main">
+            <div class="tr-title">{{ r.title }}</div>
+            <div class="tr-meta">
+              <span class="tag">第 {{ r.stage }}/5 轮</span>
+              <span v-if="r.dueDayKey < todayKey" class="tag warn">逾期（原定 {{ r.dueDayKey }}）</span>
+            </div>
+          </div>
+          <button class="btn small primary" @click="completeReview(r)">🧠 记住了</button>
+        </div>
+      </div>
+      <p v-if="reviewsTomorrow.length" class="hint">🌙 明天预告：还有 {{ reviewsTomorrow.length }} 项复习等着你。</p>
+    </div>
+
     <!-- 今日待办 -->
     <div class="today-list card">
       <div class="tl-head">
@@ -147,8 +169,8 @@ import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { clock, humanDuration } from '../../../shared/stats'
 import { QUOTES } from '../../../shared/quotes'
-import type { Task, TodaySummary } from '../../../shared/types'
-import { daysUntilGaokao } from '../../../shared/types'
+import type { ReviewRecord, Task, TodaySummary } from '../../../shared/types'
+import { daysUntilGaokao, localDayKey } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 
 const store = useAppStore()
@@ -178,6 +200,25 @@ const extraDays = computed(() => {
   return Number.isFinite(diff) ? Math.max(0, Math.round(diff / 86400000)) : null
 })
 
+/* 艾宾浩斯复习：今天到期（含逾期补露）+ 明天预告 */
+const reviews = ref<ReviewRecord[]>([])
+const reviewsTomorrow = ref<ReviewRecord[]>([])
+const todayKey = localDayKey(new Date())
+
+async function loadReviews(): Promise<void> {
+  try {
+    reviews.value = await api.reviewsDue()
+    reviewsTomorrow.value = await api.reviewsScheduledTomorrow()
+  } catch {
+    /* 功能开关关闭或旧库结构时静默 */
+  }
+}
+
+async function completeReview(r: ReviewRecord): Promise<void> {
+  await api.reviewComplete(r.id)
+  await loadReviews()
+}
+
 /** 每日名言：30 分钟轮换 */
 const quote = ref(QUOTES[0])
 let quoteTimer: ReturnType<typeof setInterval> | null = null
@@ -190,6 +231,7 @@ function nextQuote(): void {
 onMounted(() => {
   nextQuote()
   quoteTimer = setInterval(nextQuote, 30 * 60 * 1000)
+  void loadReviews()
 })
 onUnmounted(() => {
   if (quoteTimer) clearInterval(quoteTimer)
