@@ -31,8 +31,11 @@ win:
   icon: assets/icon-256.png
 
 nsis:
-  oneClick: true
+  oneClick: false
   perMachine: false
+  allowToChangeInstallationDirectory: true
+  installerHeader: build/installerHeader.bmp
+  installerSidebar: build/installerSidebar.bmp
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: 小熊番茄
