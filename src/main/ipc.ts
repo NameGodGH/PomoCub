@@ -140,7 +140,8 @@ export function registerIpc(ctx: IpcContext): void {
     const prev = tasksRepo.byId(db, id)
     const t = tasksRepo.complete(db, id)
     // 艾宾浩斯：完成任务 → 自动排第 1 阶段复习（次日到期）
-    if (prev && ctx.getSettings().ebbinghausEnabled !== false) {
+    // prev.status === 'done' 说明是重复完成（如取消后再次勾选），上面已幂等返回，这里不再重复排复习
+    if (prev && prev.status !== 'done' && ctx.getSettings().ebbinghausEnabled !== false) {
       try {
         reviewsRepo.enqueueForTask(db, prev, localDayKey())
         windows.broadcast('reviews-changed')

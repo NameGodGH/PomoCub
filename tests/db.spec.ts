@@ -12,6 +12,15 @@ import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo,
 import { defaultSettings, localDayKey } from '../src/shared/types'
 import type { ReviewRecord, PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
+function addDaysForTest(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return y + '-' + m + '-' + dd
+}
+
 let dir = ''
 let db: DB
 
@@ -115,6 +124,29 @@ describe('tasksRepo', () => {
       priority: 'high',
       estimatePomodoros: 3
     })
+  })
+
+  it('repeat 任务 complete 幂等:已完成再完成不重复生成新实例', () => {
+    const t = tasksRepo.create(db, { title: '每日背单词', repeatRule: 'daily' })
+    const first = tasksRepo.complete(db, t.id)
+    expect(first).toBeDefined()
+    expect(first!.id).not.toBe(t.id)
+    expect(first).toMatchObject({ status: 'active', todayDate: addDaysForTest(1) })
+
+    const again = tasksRepo.complete(db, t.id) // 已 done:幂等返回原任务
+    expect(again?.id).toBe(t.id)
+    expect(again).toMatchObject({ status: 'done' })
+
+    // 全库只有 2 条:原任务 + 1 个新实例(不是 3 条)
+    expect(tasksRepo.listAll(db).length).toBe(2)
+  })
+
+  it('普通任务 complete 幂等:重复完成仍是一条 done', () => {
+    const t = tasksRepo.create(db, { title: '错题本' })
+    tasksRepo.complete(db, t.id)
+    const again = tasksRepo.complete(db, t.id)
+    expect(again).toMatchObject({ status: 'done' })
+    expect(tasksRepo.listAll(db).length).toBe(1)
   })
 
   it('complete / reopen 状态流转', () => {

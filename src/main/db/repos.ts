@@ -172,6 +172,7 @@ export const tasksRepo = {
   complete(db: DB, id: number): Task | undefined {
     const t = this.byId(db, id)
     if (!t) return undefined
+    if (t.status === 'done') return t // 幂等:重复完成不生成新实例、不改变状态
     if (t.repeatRule === 'none') {
       this.update(db, id, { status: 'done' })
       return this.byId(db, id)
