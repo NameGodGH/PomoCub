@@ -125,6 +125,7 @@ async function main(): Promise<void> {
       }
       return { active: false, guardMode: 'gentle' }
     },
+    isShielding: () => windows.shieldVisible,
     onEvent: (e) => {
       if (e.type === 'wander-start') {
         windows.broadcast('bear', {
@@ -134,9 +135,15 @@ async function main(): Promise<void> {
       } else if (e.type === 'forced-start') {
         windows.showShield(e.info.processName)
       } else if (e.type === 'forced-end') {
-        setTimeout(() => {
-          if (engine.isFocusing) windows.hideShield()
-        }, 1500)
+        if (!engine.isFocusing) {
+          // 放弃/结束：立刻撤遮挡
+          windows.hideShield()
+        } else {
+          // 回到合法窗口：稍等一拍再撤，避免误闪
+          setTimeout(() => {
+            if (engine.isFocusing) windows.hideShield()
+          }, 1500)
+        }
       } else if (e.type === 'away-end') {
         windows.broadcast('bear', {
           kind: 'away-ask',

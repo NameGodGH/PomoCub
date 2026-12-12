@@ -33,6 +33,8 @@ export interface MonitorDeps {
   /** 分心记录落库，返回记录 id */
   recordDistraction: (kind: DistractionKind, info: ForegroundInfo | null, startedAt: string) => number
   closeDistraction: (id: number, endedAt: string, durationSec: number) => void
+  /** 强拦截遮挡层当前是否可见（盖屏时前台是自己，不算分心结束） */
+  isShielding?: () => boolean
 }
 
 const IDLE_THRESHOLD_SEC = 300 // 5 分钟无输入视为离开
@@ -122,7 +124,8 @@ export class MonitorService {
     }
 
     if (name === this.selfProcess || name === 'electron.exe') {
-      this.closeWander(dt)
+      // 自己盖的遮挡层占着前台，不算分心结束
+      if (!this.deps.isShielding?.()) this.closeWander(dt)
       return
     }
 
@@ -141,8 +144,9 @@ export class MonitorService {
     if (violating) {
       const key = `${guardMode}:${name}`
       if (this.wanderId === null || this.wanderKey !== key) {
-        // 切换了违规软件：先结上一段
-        if (this.wanderId !== null) this.closeWander(dt)
+        // 切换了违规软件：结上一段。strict 有遮挡层要保持盖屏（不发 forced-end，文案由随后的
+        // forced-start 更新）；gentle 无遮挡层，照常发 wander-end
+        if (this.wanderId !== null) this.closeWander(dt, guardMode !== 'strict')
         this.wanderKey = key
         this.wanderStart = now
         const kind: DistractionKind = guardMode === 'gentle' ? 'wander' : 'forced'
@@ -162,12 +166,12 @@ export class MonitorService {
     }
   }
 
-  private closeWander(_dt: number): void {
+  private closeWander(_dt: number, notify = true): void {
     if (this.wanderId === null) return
     const dur = Math.max(1, Math.round((Date.now() - this.wanderStart) / 1000))
     this.deps.closeDistraction(this.wanderId, new Date().toISOString(), dur)
     const kind = this.wanderKey.startsWith('gentle:') ? 'wander' : 'forced'
-    if (this.lastForeground) {
+    if (notify && this.lastForeground) {
       this.deps.onEvent({
         type: kind === 'wander' ? 'wander-end' : 'forced-end',
         info: this.lastForeground,

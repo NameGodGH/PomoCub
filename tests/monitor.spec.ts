@@ -2,6 +2,7 @@
  * 前台监测状态机单元测试（注入假 FFI + 内存记录簿 + 可控时钟）
  * 不依赖 user32.dll / koffi，可在任意平台 CI 上运行。
  */
+import { basename } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MonitorService } from '../src/main/services/monitor.service'
 import type { MonitorDeps, MonitorEvent } from '../src/main/services/monitor.service'
@@ -29,6 +30,7 @@ function memDeps(opts: {
   settings?: Partial<AppSettings>
   guardMode?: 'gentle' | 'strict'
   active?: boolean
+  shielding?: boolean
   onEvent?: MonitorDeps['onEvent']
 } = {}) {
   const events: MonitorEvent[] = []
@@ -36,7 +38,7 @@ function memDeps(opts: {
   const closed: Array<{ id: number; durationSec: number }> = []
   let nextId = 1
   const settings: AppSettings = { ...defaultSettings(), ...opts.settings }
-  const state = { active: opts.active ?? true, guardMode: (opts.guardMode ?? 'gentle') as 'gentle' | 'strict' }
+  const state = { active: opts.active ?? true, guardMode: (opts.guardMode ?? 'gentle') as 'gentle' | 'strict', shielding: opts.shielding ?? false }
   const deps: MonitorDeps = {
     getSettings: () => settings,
     shouldMonitor: () => ({ active: state.active, guardMode: state.guardMode }),
@@ -46,7 +48,8 @@ function memDeps(opts: {
       records.push({ id, kind, process: info?.processName ?? null })
       return id
     },
-    closeDistraction: (id, _endedAt, dur) => { closed.push({ id, durationSec: dur }) }
+    closeDistraction: (id, _endedAt, dur) => { closed.push({ id, durationSec: dur }) },
+    isShielding: () => state.shielding
   }
   return {
     deps, events, records, closed, state,
@@ -222,6 +225,55 @@ describe('监测状态机（强拦截 strict）', () => {
     vi.advanceTimersByTime(1000)
 
     expect(d.records).toHaveLength(0)
+    m.stop()
+  })
+
+  it('遮挡层盖屏时前台是自己：不结段不发 forced-end，恢复违规前台后段仍连续', () => {
+    const self = basename(process.execPath).toLowerCase()
+    fns = fakeFns('somegame.exe')
+    const d = memDeps({ guardMode: 'strict', settings: { whitelist: ['code.exe'], neutral: [] } })
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000) // 开段 + forced-start + 盖屏
+    d.state.shielding = true
+    fns.setForeground(self)
+    vi.advanceTimersByTime(1000) // 遮挡层占着前台
+
+    expect(d.counts('forced-end')).toBe(0)
+    expect(d.closed).toHaveLength(0)
+    expect(d.records).toHaveLength(1)
+
+    d.state.shielding = false
+    fns.setForeground('somegame.exe')
+    vi.advanceTimersByTime(1000) // 用户又切回同一违规软件
+    fns.setForeground('code.exe')
+    vi.advanceTimersByTime(1000) // 回白名单才真正结段
+
+    expect(d.counts('forced-start')).toBe(1) // 同一违规软件不重开段
+    expect(d.counts('forced-end')).toBe(1)
+    m.stop()
+  })
+
+  it('strict 下违规软件之间切换：结旧段但不发 forced-end（遮挡保持），新段照开', () => {
+    fns = fakeFns('gamea.exe')
+    const d = memDeps({ guardMode: 'strict', settings: { whitelist: ['code.exe'], neutral: [] } })
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000)
+    fns.setForeground('gameb.exe')
+    vi.advanceTimersByTime(1000)
+
+    expect(d.counts('forced-end')).toBe(0) // 切换不撤遮挡
+    expect(d.closed).toHaveLength(1) // 旧段统计照记
+    expect(d.records).toEqual([
+      { id: 1, kind: 'forced', process: 'gamea.exe' },
+      { id: 2, kind: 'forced', process: 'gameb.exe' }
+    ])
+    expect(d.counts('forced-start')).toBe(2)
+
+    fns.setForeground('code.exe')
+    vi.advanceTimersByTime(1000)
+    expect(d.counts('forced-end')).toBe(1) // 真回白名单才撤
     m.stop()
   })
 })
