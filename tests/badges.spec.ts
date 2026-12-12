@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  aggregateDays, heatLevel, isCheckInDay, computeStreak, monthDayKeys,
+  aggregateDays, heatLevel, isCheckInDay, computeStreak, computeBestStreak, monthDayKeys,
   firstWeekdayOfMonth, buildStat, evaluateAchievements, ACHIEVEMENTS
 } from '../src/shared/badges'
 import type { PomodoroRecord } from '../src/shared/types'
@@ -120,5 +120,48 @@ describe('成就', () => {
     ], 0)
     expect(stat.maxPomodorosInDay).toBe(3)
     expect(stat.totalPomodoros).toBe(4)
+  })
+})
+
+describe('computeBestStreak(成就判定用,断签不衰减)', () => {
+  const key = (y: number, m: number, d: number): string => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+
+  it('连续 3 天 best=3', () => {
+    const set = new Set([key(2026, 12, 1), key(2026, 12, 2), key(2026, 12, 3)])
+    expect(computeBestStreak(set)).toBe(3)
+  })
+
+  it('断签后取历史最长段,不衰减', () => {
+    // 12-01~12-07 连续 7 天,断签,再连 3 天 → best=7(当前 streak 只有 3)
+    const days = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12].map((d) => key(2026, 12, d))
+    const set = new Set(days)
+    expect(computeBestStreak(set)).toBe(7)
+    expect(computeStreak(set, key(2026, 12, 12))).toBe(3)
+  })
+
+  it('跨月连续正确,乱序输入也能算', () => {
+    const set = new Set([key(2026, 12, 2), key(2026, 11, 30), key(2026, 12, 1)])
+    expect(computeBestStreak(set)).toBe(3)
+  })
+})
+
+describe('连续打卡成就按 bestStreak 判定(回归)', () => {
+  it('连满 3 天后断签:三日之约仍解锁,进度不回退', () => {
+    // 12-01~12-03 连续,今天 12-05(断签两天,currentStreak=0)
+    const records = [1, 2, 3].map((d) => pomo({ id: d, dayKey: `2026-12-0${d}` }))
+    const stat = buildStat(records, 0)
+    expect(stat.bestStreak).toBe(3)
+    expect(stat.currentStreak).toBe(0)
+    const st = evaluateAchievements(stat).find((s) => s.def.id === 'streak-3')
+    expect(st?.unlocked).toBe(true)
+    expect(st?.progress).toBe(1)
+  })
+
+  it('连 5 天未到 7 天:一周不断签未解锁,进度 5/7', () => {
+    const records = [1, 2, 3, 4, 5].map((d) => pomo({ id: d, dayKey: `2026-12-0${d}` }))
+    const stat = buildStat(records, 5)
+    const st = evaluateAchievements(stat).find((s) => s.def.id === 'streak-7')
+    expect(st?.unlocked).toBe(false)
+    expect(st?.progress).toBeCloseTo(5 / 7)
   })
 })

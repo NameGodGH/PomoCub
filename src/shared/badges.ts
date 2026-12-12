@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 打卡日历与成就徽章纯逻辑
+ * 小熊番茄 —— 打卡日历与成就徽章纯逻辑
  *
  * 全部从番茄记录实时推导，零数据库迁移：
  * - 打卡日：当天有 ≥1 个完成番茄（含补记）
@@ -75,6 +75,22 @@ export function computeStreak(checkedDayKeys: Set<string>, todayKey: string): nu
   }
   return streak
 }
+/** 历史最长连续打卡天数(断签不衰减;成就徽章按它判定,达成过就永久达成) */
+export function computeBestStreak(checkedDayKeys: Set<string>): number {
+  const dayMs = 86400000
+  const toTime = (key: string): number => new Date(key + 'T00:00:00').getTime()
+  const days = [...checkedDayKeys].map(toTime).filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
+  let best = 0
+  let run = 0
+  let prev: number | null = null
+  for (const d of days) {
+    run = prev !== null && d - prev === dayMs ? run + 1 : 1
+    if (run > best) best = run
+    prev = d
+  }
+  return best
+}
+
 
 /** 生成某月的 dayKey 序列（YYYY-MM-DD），用于月历渲染 */
 export function monthDayKeys(year: number, month1to12: number): string[] {
@@ -97,6 +113,8 @@ export interface AchievementStat {
   totalPomodoros: number
   totalSeconds: number
   currentStreak: number
+  /** 历史最长连续打卡天数(断签不衰减,成就判定用) */
+  bestStreak: number
   maxPomodorosInDay: number
   longestFocusSec: number
 }
@@ -118,10 +136,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'tomato-500', icon: '👑', name: '番茄大师', desc: '累计完成 500 个番茄', goal: 500, metric: 'totalPomodoros' },
   { id: 'hours-10', icon: '⏳', name: '十小时之旅', desc: '累计专注 10 小时', goal: 10 * 3600, metric: 'totalSeconds' },
   { id: 'hours-50', icon: '🧗', name: '五十小时登攀', desc: '累计专注 50 小时', goal: 50 * 3600, metric: 'totalSeconds' },
-  { id: 'streak-3', icon: '🔥', name: '三日之约', desc: '连续打卡 3 天', goal: 3, metric: 'currentStreak' },
-  { id: 'streak-7', icon: '⚡', name: '一周不断签', desc: '连续打卡 7 天', goal: 7, metric: 'currentStreak' },
-  { id: 'streak-21', icon: '🌙', name: '21 天习惯', desc: '连续打卡 21 天', goal: 21, metric: 'currentStreak' },
-  { id: 'streak-66', icon: '💎', name: '66 天传奇', desc: '连续打卡 66 天（习惯养成定理）', goal: 66, metric: 'currentStreak' },
+  { id: 'streak-3', icon: '🔥', name: '三日之约', desc: '连续打卡 3 天', goal: 3, metric: 'bestStreak' },
+  { id: 'streak-7', icon: '⚡', name: '一周不断签', desc: '连续打卡 7 天', goal: 7, metric: 'bestStreak' },
+  { id: 'streak-21', icon: '🌙', name: '21 天习惯', desc: '连续打卡 21 天', goal: 21, metric: 'bestStreak' },
+  { id: 'streak-66', icon: '💎', name: '66 天传奇', desc: '连续打卡 66 天（习惯养成定理）', goal: 66, metric: 'bestStreak' },
   { id: 'day-8', icon: '🚀', name: '单日八番茄', desc: '一天完成 8 个番茄', goal: 8, metric: 'maxPomodorosInDay' },
   { id: 'focus-60', icon: '🎯', name: '一小时马拉松', desc: '单次专注满 60 分钟', goal: 60 * 60, metric: 'longestFocusSec' }
 ]
@@ -156,10 +174,12 @@ export function buildStat(records: PomodoroRecord[], currentStreak: number): Ach
   }
   let maxDay = 0
   for (const c of perDay.values()) if (c > maxDay) maxDay = c
+  const checkedKeys = new Set(completed.map((p) => p.dayKey))
   return {
     totalPomodoros: completed.length,
     totalSeconds: completed.reduce((s, p) => s + p.actualSeconds, 0),
     currentStreak,
+    bestStreak: computeBestStreak(checkedKeys),
     maxPomodorosInDay: maxDay,
     longestFocusSec: longest
   }
