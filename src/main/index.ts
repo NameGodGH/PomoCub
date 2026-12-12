@@ -270,7 +270,15 @@ async function main(): Promise<void> {
   if (!process.argv.includes('--hidden')) windows.showMain()
 
   /* ---------- 恢复 + 驱动 ---------- */
-  engine.restore()
+  if (engine.restore()) {
+    // 崩溃恢复继续专注时，内存里的科目白名单已丢：按恢复的任务重算
+    const tid = engine.currentTaskId
+    if (tid) {
+      const t = tasksRepo.byId(db, tid)
+      const subj = t?.subjectId ? subjectsRepo.list(db).find((s) => s.id === t.subjectId) : undefined
+      if (subj) monitor.setSubjectExtras(tid, settings.subjectWhitelistMap[subj.name] ?? [])
+    }
+  }
   monitor.start(1000)
 
   tickTimer = setInterval(() => engine.tick(), 1000)

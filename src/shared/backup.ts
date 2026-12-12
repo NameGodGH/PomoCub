@@ -2,7 +2,9 @@
  * 小熊蕃茄 —— 全量备份格式与校验（纯逻辑，主进程与测试共用）
  */
 
-export const BACKUP_SCHEMA = 1
+// 2：新增 reviews 段（艾宾浩斯复习计划）。旧版本读到 2 会拒绝（提示升级）；
+// 新版本读 1 的旧备份把 reviews 兜底为空数组。
+export const BACKUP_SCHEMA = 2
 
 export interface BackupPayload {
   app: 'pomocub'
@@ -15,6 +17,7 @@ export interface BackupPayload {
   pomodoros: unknown[]
   distractions: unknown[]
   quickNotes: unknown[]
+  reviews: unknown[]
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -45,6 +48,8 @@ export function validateBackup(raw: unknown): BackupPayload {
   const pomodoros = seg('pomodoros', raw.pomodoros)
   const distractions = seg('distractions', raw.distractions)
   const quickNotes = seg('quickNotes', raw.quickNotes)
+  // schema 1 的旧备份没有 reviews 段：兜底空数组；schema 2 起必填
+  const reviews = schema >= BACKUP_SCHEMA ? seg('reviews', raw.reviews) : isArr(raw.reviews) ? raw.reviews : []
   if (!isObj(raw.settings)) throw new Error('备份文件缺少设置段')
   return {
     app: 'pomocub',
@@ -56,7 +61,8 @@ export function validateBackup(raw: unknown): BackupPayload {
     tasks,
     pomodoros,
     distractions,
-    quickNotes
+    quickNotes,
+    reviews
   }
 }
 

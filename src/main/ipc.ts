@@ -49,6 +49,17 @@ export type { StartPayload }
 export function registerIpc(ctx: IpcContext): void {
   const { db, engine, monitor, windows } = ctx
 
+  /** 任务科目白名单：开始/换绑任务时重算，任务结束（放弃/跳过休息）时清空 */
+  const applyTaskExtras = (taskId: number | null): void => {
+    let extras: string[] = []
+    if (taskId) {
+      const task = tasksRepo.byId(db, taskId)
+      const subj = task?.subjectId ? subjectsRepo.list(db).find((s) => s.id === task.subjectId) : undefined
+      if (subj) extras = ctx.getSettings().subjectWhitelistMap[subj.name] ?? []
+    }
+    monitor.setSubjectExtras(taskId, extras)
+  }
+
   /* ---------- 设置 ---------- */
   ipcMain.handle('pc:settings:get', () => ctx.getSettings())
 
@@ -175,20 +186,15 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:pomodoro:start', (_e, p: StartPayload) => {
     const settings = ctx.getSettings()
     let guardMode = p.guardMode ?? settings.guardMode
-    // 任务级拦截策略：follow 跟随全局，否则强制
-    let subjectExtras: string[] = []
+    // 任务级拦截策略：follow 跟随全局，否则强制；科目白名单统一走 applyTaskExtras
     if (p.taskId) {
       const task = tasksRepo.byId(db, p.taskId)
       if (task) {
         if (task.intercept === 'gentle') guardMode = 'gentle'
         else if (task.intercept === 'strict') guardMode = 'strict'
-        if (task.subjectId) {
-          const subj = subjectsRepo.list(db).find((s) => s.id === task.subjectId)
-          if (subj) subjectExtras = settings.subjectWhitelistMap[subj.name] ?? []
-        }
       }
     }
-    monitor.setSubjectExtras(p.taskId ?? null, subjectExtras)
+    applyTaskExtras(p.taskId ?? null)
     engine.start({
       mode: p.mode,
       taskId: p.taskId ?? null,
@@ -213,9 +219,16 @@ export function registerIpc(ctx: IpcContext): void {
   })
   ipcMain.handle('pc:pomodoro:skip-break', () => {
     engine.skipBreak()
+    // 回到 idle 即无任务：清掉科目白名单，防止托盘快速开始时沿用旧名单
+    monitor.setSubjectExtras(null, [])
     return engine.snapshot()
   })
-  ipcMain.handle('pc:pomodoro:switch-task', (_e, taskId: number) => engine.switchTask(taskId))
+  ipcMain.handle('pc:pomodoro:switch-task', (_e, taskId: number) => {
+    const ok = engine.switchTask(taskId)
+    // 换绑后重算科目白名单，避免沿用上一个任务的放行名单
+    if (ok) applyTaskExtras(taskId)
+    return ok
+  })
 
   /* ---------- 速记 ---------- */
   ipcMain.handle('pc:notes:add', (_e, content: string) => {
@@ -376,6 +389,7 @@ export function registerIpc(ctx: IpcContext): void {
       const pomodoros = dumpTable('pomodoros')
       const distractions = dumpTable('distractions')
       const quickNotes = dumpTable('quick_notes')
+      const reviews = dumpTable('review_items') // 艾宾浩斯复习计划随备份走
       const payload = {
         app: 'pomocub',
         schema: BACKUP_SCHEMA, // 与 validateBackup 校验共用一个常量，升版不再两头改
@@ -385,14 +399,16 @@ export function registerIpc(ctx: IpcContext): void {
           tasks: tasks.length,
           pomodoros: pomodoros.length,
           distractions: distractions.length,
-          quickNotes: quickNotes.length
+          quickNotes: quickNotes.length,
+          reviews: reviews.length
         },
         settings: ctx.getSettings(),
         subjects,
         tasks,
         pomodoros,
         distractions,
-        quickNotes
+        quickNotes,
+        reviews
       }
       writeFileSync(r.filePath, JSON.stringify(payload, null, 2), 'utf8')
       log.info('backup exported', r.filePath)
@@ -430,7 +446,7 @@ export function registerIpc(ctx: IpcContext): void {
     try {
       db.exec('BEGIN IMMEDIATE')
       // web_visits 不进备份（一期只留当天，也不入 payload），恢复后清空保持「回到备份时刻」语义
-      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects', 'web_visits']) {
+      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects', 'web_visits', 'review_items']) {
         db.exec(`DELETE FROM ${t}`)
       }
       db.exec('DELETE FROM active_state') // 运行时状态不随备份走
@@ -450,6 +466,11 @@ export function registerIpc(ctx: IpcContext): void {
         'started_at', 'ended_at', 'duration_sec', 'kind', 'is_false_positive'
       ])
       insertRows('quick_notes', payload.quickNotes, ['id', 'pomodoro_id', 'content', 'created_at'])
+      // 老版本备份（schema<2）没有 reviews 段：validateBackup 兜底为空数组，导入后复习计划为空（与备份时刻一致）
+      insertRows('review_items', payload.reviews, [
+        'id', 'task_id', 'subject_id', 'title', 'stage',
+        'created_day_key', 'due_day_key', 'status'
+      ])
       if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
         // 老版本备份缺新字段时用默认值兜底（settingsRepo.load 也是这个合并策略）
         settingsRepo.save(db, { ...defaultSettings(), ...(payload.settings as Partial<AppSettings>) })
@@ -464,7 +485,8 @@ export function registerIpc(ctx: IpcContext): void {
           tasks: payload.tasks.length,
           pomodoros: payload.pomodoros.length,
           distractions: payload.distractions.length,
-          quickNotes: payload.quickNotes.length
+          quickNotes: payload.quickNotes.length,
+          reviews: payload.reviews.length
         }
       }
     } catch (err) {

@@ -52,6 +52,20 @@ describe('validateBackup', () => {
     expect(() => validateBackup(rest)).toThrow('设置')
   })
 
+  it('schema 2 备份必须带 reviews 段，带则原样通过', () => {
+    const withReviews = { ...good, schema: BACKUP_SCHEMA, reviews: [{ id: 1, title: '背单词', stage: 1 }] }
+    const p = validateBackup(withReviews)
+    expect(p.reviews).toHaveLength(1)
+    expect(() => validateBackup({ ...withReviews, reviews: 'x' })).toThrow('reviews')
+    const { reviews, ...noReviews } = withReviews
+    expect(() => validateBackup(noReviews)).toThrow('reviews')
+  })
+
+  it('schema 1 旧备份无 reviews 兜底为空数组', () => {
+    const p = validateBackup(good)
+    expect(p.reviews).toEqual([])
+  })
+
   it('counts 缺失容忍为空对象', () => {
     const { counts, ...rest } = good
     const p = validateBackup(rest)

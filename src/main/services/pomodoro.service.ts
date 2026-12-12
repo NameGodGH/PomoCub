@@ -108,6 +108,11 @@ export class PomodoroEngine {
     return this.state.recordId
   }
 
+  /** 恢复进行中的番茄后，装配层用它重算任务科目白名单 */
+  get currentTaskId(): number | null {
+    return this.state.taskId
+  }
+
   get currentGuardMode(): GuardMode | null {
     return this.isFocusing ? this.state.guardMode : null
   }
