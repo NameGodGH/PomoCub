@@ -1,4 +1,4 @@
-# 第一次发布 GitHub 完整步骤（小熊蕃茄 PomoCub）
+# 第一次发布 GitHub 完整步骤（小熊番茄 PomoCub）
 
 > 本文档面向第一次使用 GitHub 的开发者，照做即可完成：建仓 → 上传 → 发布带 exe 的 Release。
 
@@ -33,7 +33,7 @@ git config --global user.email "you@example.com"
 
 # 3. 添加全部文件并提交（.gitignore 会自动排除 node_modules 等垃圾）
 git add .
-git commit -m "小熊蕃茄 PomoCub v0.1.4：MVP 首发"
+git commit -m "小熊番茄 PomoCub v0.1.4：MVP 首发"
 
 # 4. 关联你的 GitHub 仓库并推送（把 <用户名> 换成你的）
 git remote add origin https://github.com/<用户名>/PomoCub.git
@@ -52,21 +52,21 @@ git push -u origin main
 
 2. **Choose a tag** → 输入 `v0.1.4` → **Create new tag on publish**
 
-3. Release title：`小熊蕃茄 v0.1.4（首个公开版本）`
+3. Release title：`小熊番茄 v0.1.4（首个公开版本）`
 
 4. 描述可写：
    
    ```markdown
-   ### 🐻 小熊蕃茄 PomoCub v0.1.4
+   ### 🐻 小熊番茄 PomoCub v0.1.4
    - 番茄专注三模式 + 两档防分心（温和/学霸强拦截）
    - 浙江 7 选 3 选科 + 高考/首考双倒计时
    - 悬浮窗双模式 / 托盘 / 全局快捷键
    - 本地单机，数据不出本机
    
-   **下载**：`小熊蕃茄便携版-0.1.4.exe`，双击即用（Windows 10+）
+   **下载**：`小熊番茄便携版-0.1.4.exe`，双击即用（Windows 10+）
    ```
 
-5. **Attach binaries**：把 `release\小熊蕃茄便携版-0.1.4.exe` 拖进去
+5. **Attach binaries**：把 `release\小熊番茄便携版-0.1.4.exe` 拖进去
 
 6. 点 **Publish release** ✅
 

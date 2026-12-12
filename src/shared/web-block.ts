@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 网站拦截二期(DNR 规则构建,纯函数)
+ * 小熊番茄 —— 网站拦截二期(DNR 规则构建,纯函数)
  *
  * 伴生扩展定时 GET /rules 拉取载荷,chrome.declarativeNetRequest.updateDynamicRules 生效。
  * 温和哲学:只在「开关开 + 专注中 + 名单非空」时下发规则;休息/空闲一律放行。

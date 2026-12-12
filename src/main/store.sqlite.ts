@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— PomodoroStore 的 SQLite 实现（状态机引擎与数据库解耦）
+ * 小熊番茄 —— PomodoroStore 的 SQLite 实现（状态机引擎与数据库解耦）
  */
 import type { DB } from './db'
 import { get, run } from './db'

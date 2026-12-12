@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 打包产物 UI 自动化验证（Chrome DevTools Protocol）
+ * 小熊番茄 —— 打包产物 UI 自动化验证（Chrome DevTools Protocol）
  *
  * 验证链路：
  *  1. preload 桥可用（window.pc 存在、版本号正确）
@@ -17,7 +17,7 @@ import { join } from 'node:path'
 
 const EXPECT_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
-const EXE = process.argv[2] ?? 'dist/win-unpacked/小熊蕃茄.exe'
+const EXE = process.argv[2] ?? 'dist/win-unpacked/小熊番茄.exe'
 const PORT = 19222
 const BASE = `http://127.0.0.1:${PORT}`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -88,7 +88,7 @@ let sharedDataDir = null // 两轮（功能 + 跨启动持久化）共用同一�
 
 async function launchApp() {
   // 防串扰：先清场——残留实例（上一轮或手动调试）会占用 CDP 端口，导致新实例起不来、旧实例被误测
-  try { execSync('taskkill /f /t /im "小熊蕃茄.exe"', { stdio: 'ignore' }) } catch { /* none */ }
+  try { execSync('taskkill /f /t /im "小熊番茄.exe"', { stdio: 'ignore' }) } catch { /* none */ }
   await sleep(1500)
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE // 空字符串仍视为已设置，必须删除
@@ -114,7 +114,7 @@ function killApp(child) {
     child.kill()
   } catch { /* ignore */ }
   try {
-    execSync('taskkill /f /t /im "小熊蕃茄.exe"', { stdio: 'ignore' })
+    execSync('taskkill /f /t /im "小熊番茄.exe"', { stdio: 'ignore' })
   } catch { /* ignore */ }
 }
 
@@ -445,7 +445,7 @@ async function runPhase(label, isFirstRun) {
   }
 }
 
-console.log(`小熊蕃茄 UI 自动化验证\n目标：${EXE}`)
+console.log(`小熊番茄 UI 自动化验证\n目标：${EXE}`)
 
 await runPhase('第一轮：功能验证', true)
 await runPhase('第二轮：跨启动持久化验证', false)

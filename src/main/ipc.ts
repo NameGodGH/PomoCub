@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— IPC 通道注册（invoke 模式，contextBridge 白名单）
+ * 小熊番茄 —— IPC 通道注册（invoke 模式，contextBridge 白名单）
  */
 import { ipcMain, dialog, app, shell } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'

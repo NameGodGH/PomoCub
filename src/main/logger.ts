@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 主进程日志（electron-log，文件落盘 %userData%/logs）
+ * 小熊番茄 —— 主进程日志（electron-log，文件落盘 %userData%/logs）
  */
 import log from 'electron-log/main'
 

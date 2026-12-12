@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— preload 桥（contextBridge，通道白名单）
+ * 小熊番茄 —— preload 桥（contextBridge，通道白名单）
  */
 import { contextBridge, ipcRenderer } from 'electron'
 

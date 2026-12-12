@@ -168,9 +168,9 @@
     </section>
 
     <section class="card about">
-      <h3>🐻 关于小熊蕃茄</h3>
+      <h3>🐻 关于小熊番茄</h3>
       <div class="about-rows">
-        <p><b>小熊蕃茄 PomoCub</b> · v{{ pcVersion }}</p>
+        <p><b>小熊番茄 PomoCub</b> · v{{ pcVersion }}</p>
         <p>作者：蔡骐阳</p>
         <p>授权：🎓 高考生免费试用</p>
         <div class="rows">

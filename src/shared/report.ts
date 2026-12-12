@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 日报/周报生成纯函数（渲染层组装数据，测试与 UI 共用）
+ * 小熊番茄 —— 日报/周报生成纯函数（渲染层组装数据，测试与 UI 共用）
  *
  * 语气原则：小熊是学伴不是监工。报告只陈述事实 + 温和鼓励，
  * 不评判、不施压（说「走神 3 次」而不说「你分心太严重」）。
@@ -65,7 +65,7 @@ export function buildDailyReport(input: DailyReportInput): DailyReport {
 
 export function formatDailyReport(r: DailyReport): string {
   const lines: string[] = []
-  lines.push(`🐻 小熊蕃茄 · ${r.dayKey} 日报`)
+  lines.push(`🐻 小熊番茄 · ${r.dayKey} 日报`)
   lines.push(`今天专注 ${r.focusText}，共 ${r.focusCount} 个番茄`)
   if (r.taskTotal > 0) lines.push(`任务完成 ${r.taskDone}/${r.taskTotal}`)
   if (r.topSubjects.length > 0) {
@@ -129,7 +129,7 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport {
 
 export function formatWeeklyReport(r: WeeklyReport): string {
   const lines: string[] = []
-  lines.push(`🐻 小熊蕃茄 · 近 ${r.spanDays} 天周报`)
+  lines.push(`🐻 小熊番茄 · 近 ${r.spanDays} 天周报`)
   if (r.totalCount === 0) {
     lines.push(`这 ${r.spanDays} 天还没有专注记录，从今天的第一个番茄开始吧 🍅`)
     lines.push(`「${r.quote.text}」——${r.quote.author}`)

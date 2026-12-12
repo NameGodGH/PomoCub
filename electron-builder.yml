@@ -1,5 +1,5 @@
 appId: com.pomocub.app
-productName: 小熊蕃茄
+productName: 小熊番茄
 copyright: PomoCub
 
 directories:
@@ -35,11 +35,11 @@ nsis:
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 小熊蕃茄
-  artifactName: 小熊蕃茄安装版-${version}.exe
+  shortcutName: 小熊番茄
+  artifactName: 小熊番茄安装版-${version}.exe
 
 portable:
-  artifactName: 小熊蕃茄便携版-${version}.exe
+  artifactName: 小熊番茄便携版-${version}.exe
   requestExecutionLevel: user
 
 npmRebuild: false

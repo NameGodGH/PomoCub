@@ -1,4 +1,4 @@
-# 小熊蕃茄 CI：每次 push / PR 自动跑四道门
+# 小熊番茄 CI：每次 push / PR 自动跑四道门
 #
 # 为什么 ubuntu 就够：
 #   - 单元测试不依赖 Win32（monitor 测试注入假 FFI，db 测试用 wasm SQLite）

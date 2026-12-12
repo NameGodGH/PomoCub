@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 前台窗口监测服务（防分心核心）
+ * 小熊番茄 —— 前台窗口监测服务（防分心核心）
  *
  * 通过 koffi FFI 调用 Win32：
  *   GetForegroundWindow / GetWindowTextW / GetWindowThreadProcessId

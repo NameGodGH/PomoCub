@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 诊断报告拼装（纯函数，便于单元测试）
+ * 小熊番茄 —— 诊断报告拼装（纯函数，便于单元测试）
  *
  * 隐私承诺（与产品页一致，说到做到）：
  *  - 只包含：版本信息、设置开关（已脱敏）、数据库条数、日志文本尾部
@@ -37,7 +37,7 @@ export function sanitizeSettings(s: AppSettings): Record<string, unknown> {
 
 export function buildDiagnosticsReport(input: DiagnosticsInput): string {
   const lines: string[] = []
-  lines.push('小熊蕃茄 PomoCub 诊断报告')
+  lines.push('小熊番茄 PomoCub 诊断报告')
   lines.push('='.repeat(40))
   lines.push(`生成时间：${input.now}`)
   lines.push(`应用版本：${input.appVersion}`)

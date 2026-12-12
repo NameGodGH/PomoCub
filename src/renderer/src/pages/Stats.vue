@@ -269,7 +269,7 @@ function drawShare(): void {
   // 顶部品牌
   ctx.fillStyle = '#c46a3c'
   ctx.font = '600 34px system-ui, "Microsoft YaHei", sans-serif'
-  ctx.fillText('小熊蕃茄 · 学习打卡', cx, 120)
+  ctx.fillText('小熊番茄 · 学习打卡', cx, 120)
   ctx.fillStyle = '#8a6a52'
   ctx.font = '28px system-ui, "Microsoft YaHei", sans-serif'
   ctx.fillText(localDayKey() + '  今天也是认真的一天', cx, 170)
@@ -303,7 +303,7 @@ function drawShare(): void {
   // 底部口号
   ctx.fillStyle = 'rgba(138, 106, 82, 0.75)'
   ctx.font = '26px system-ui, "Microsoft YaHei", sans-serif'
-  ctx.fillText('小熊蕃茄 PomoCub · 高考生的专注学伴', cx, H - 70)
+  ctx.fillText('小熊番茄 PomoCub · 高考生的专注学伴', cx, H - 70)
 }
 
 async function copyShare(): Promise<void> {

@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 渲染层入口：按 hash 分发四个视图
+ * 小熊番茄 —— 渲染层入口：按 hash 分发四个视图
  *  （默认）主界面 / #float 悬浮窗 / #quickadd 快速添加 / #quickadd-note 速记 / #shield 遮挡层
  */
 import { createApp } from 'vue'

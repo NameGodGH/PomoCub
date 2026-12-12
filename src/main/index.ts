@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 PomoCub —— 主进程入口
+ * 小熊番茄 PomoCub —— 主进程入口
  *
  * 装配顺序：单实例锁 → 日志 → 数据库 → 设置 → 窗口管理 → 状态机 →
  *           窗口监测 → 托盘 → 快捷键 → IPC → 启动窗口 → 恢复状态
@@ -307,7 +307,7 @@ async function main(): Promise<void> {
   updateTimer.unref?.()
 
 
-  log.info('小熊蕃茄已就绪')
+  log.info('小熊番茄已就绪')
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().filter((w) => !w.isVisible()).length >= 0) {

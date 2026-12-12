@@ -106,12 +106,12 @@ describe('companion-files（扩展/主机文件源）', () => {
     expect(m.allowed_origins).toEqual(['chrome-extension://' + COMPANION_EXTENSION_ID + '/'])
   })
   it('host.cmd chcp 65001 切 UTF-8 后引号直调 exe（node 模式跑自带 Electron 运行时）', () => {
-    const cmd = companionHostCmd('D:\\app\\小熊蕃茄.exe', 'D:\\bridge\\host.js')
+    const cmd = companionHostCmd('D:\\app\\小熊番茄.exe', 'D:\\bridge\\host.js')
     // 首行 @echo off 纯 ASCII（GBK 兼容），chcp 之后后续行按 UTF-8 解析
     expect(cmd.startsWith('@echo off\r\nchcp 65001 >nul\r\n')).toBe(true)
     expect(cmd).toContain('ELECTRON_RUN_AS_NODE=1')
     // 中文 exe 路径带引号直写直调；CRLF 行尾；不经 PowerShell 中转
-    expect(cmd).toContain('"D:\\app\\小熊蕃茄.exe" "D:\\bridge\\host.js"')
+    expect(cmd).toContain('"D:\\app\\小熊番茄.exe" "D:\\bridge\\host.js"')
     expect(cmd.endsWith('\r\n')).toBe(true)
     expect(cmd).not.toContain('-EncodedCommand')
   })

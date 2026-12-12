@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 数据库连接与迁移（node-sqlite3-wasm，零原生编译）
+ * 小熊番茄 —— 数据库连接与迁移（node-sqlite3-wasm，零原生编译）
  */
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'

@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— dev 模式 UI 自动化验证（Chrome DevTools Protocol）
+ * 小熊番茄 —— dev 模式 UI 自动化验证（Chrome DevTools Protocol）
  *
  * 与 ui-verify.mjs 同源思路，但启动的是源码 dev 环境：
  *   node scripts/dev-verify.mjs

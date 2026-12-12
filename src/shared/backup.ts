@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 全量备份格式与校验（纯逻辑，主进程与测试共用）
+ * 小熊番茄 —— 全量备份格式与校验（纯逻辑，主进程与测试共用）
  */
 
 // 2：新增 reviews 段（艾宾浩斯复习计划）。旧版本读到 2 会拒绝（提示升级）；
@@ -33,10 +33,10 @@ function isArr(v: unknown): v is unknown[] {
  */
 export function validateBackup(raw: unknown): BackupPayload {
   if (!isObj(raw)) throw new Error('备份文件格式不对：不是有效的 JSON 对象')
-  if (raw.app !== 'pomocub') throw new Error('这不是小熊蕃茄的备份文件（缺少 app 标识）')
+  if (raw.app !== 'pomocub') throw new Error('这不是小熊番茄的备份文件（缺少 app 标识）')
   const schema = raw.schema
   if (typeof schema !== 'number' || schema > BACKUP_SCHEMA) {
-    throw new Error(`备份版本过新（schema=${String(schema)}），请先把小熊蕃茄升级到最新版`)
+    throw new Error(`备份版本过新（schema=${String(schema)}），请先把小熊番茄升级到最新版`)
   }
   if (typeof raw.exportedAt !== 'string') throw new Error('备份文件缺少导出时间')
   const seg = (name: string, v: unknown): unknown[] => {

@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 系统托盘（常驻：倒计时 tooltip + 快捷菜单）
+ * 小熊番茄 —— 系统托盘（常驻：倒计时 tooltip + 快捷菜单）
  */
 import { Tray, Menu, nativeImage, app } from 'electron'
 import { join } from 'node:path'
@@ -81,12 +81,12 @@ export class TrayService {
       const mm = String(Math.floor(s.remainSeconds / 60)).padStart(2, '0')
       const ss = String(s.remainSeconds % 60).padStart(2, '0')
       const state = s.state === 'paused' ? '已暂停' : '剩余'
-      return `小熊蕃茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
+      return `小熊番茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
     if (s && (s.state === 'break' || s.state === 'long-break')) {
-      return `小熊蕃茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
+      return `小熊番茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
-    return `小熊蕃茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
+    return `小熊番茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
   }
 
   private updateTooltip(): void {
@@ -117,7 +117,7 @@ export class TrayService {
       },
       { label: '打开主界面', click: () => this.actions.showMain() },
       { type: 'separator' },
-      { label: '退出小熊蕃茄', click: () => this.actions.quit() }
+      { label: '退出小熊番茄', click: () => this.actions.quit() }
     ])
     this.tray.setContextMenu(menu)
   }

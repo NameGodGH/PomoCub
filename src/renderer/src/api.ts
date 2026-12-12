@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 渲染层 IPC 封装
+ * 小熊番茄 —— 渲染层 IPC 封装
  */
 import type {
   AppSettings,

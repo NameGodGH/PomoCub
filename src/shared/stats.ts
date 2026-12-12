@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 今日概览聚合纯函数（主进程统计与单元测试共用）
+ * 小熊番茄 —— 今日概览聚合纯函数（主进程统计与单元测试共用）
  */
 import type { PomodoroRecord, DistractionRecord, Task, TodaySummary } from './types'
 

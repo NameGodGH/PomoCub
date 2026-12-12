@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 全局状态（Pinia）
+ * 小熊番茄 —— 全局状态（Pinia）
  */
 import { defineStore } from 'pinia'
 import { api, onPcEvent } from '../api'

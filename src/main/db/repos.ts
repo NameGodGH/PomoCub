@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 数据仓库（SQL 封装：科目 / 任务 / 番茄 / 分心 / 速记 / 设置 / 活动状态）
+ * 小熊番茄 —— 数据仓库（SQL 封装：科目 / 任务 / 番茄 / 分心 / 速记 / 设置 / 活动状态）
  */
 import type { DB } from './index'
 import { run, all, get } from './index'

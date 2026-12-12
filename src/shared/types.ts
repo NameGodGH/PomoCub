@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 PomoCub —— 主进程与渲染层共享的类型与常量
+ * 小熊番茄 PomoCub —— 主进程与渲染层共享的类型与常量
  */
 import { DEFAULT_REST_REMINDER, type RestReminderConfig } from './rest-reminder'
 

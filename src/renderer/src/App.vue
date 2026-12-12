@@ -4,7 +4,7 @@
       <div class="logo">
         <span class="logo-bear">🐻</span>
         <div class="logo-text">
-          <b>小熊蕃茄</b>
+          <b>小熊番茄</b>
           <i>PomoCub</i>
         </div>
       </div>

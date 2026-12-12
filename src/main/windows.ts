@@ -1,5 +1,5 @@
 /**
- * 小熊蕃茄 —— 窗口管理（主窗 / 悬浮窗 / 强拦截遮挡层 / 快速捕捉）
+ * 小熊番茄 —— 窗口管理（主窗 / 悬浮窗 / 强拦截遮挡层 / 快速捕捉）
  */
 import type { RestRemindPayload } from '../shared/rest-reminder'
 import { BrowserWindow, Menu, screen, shell } from 'electron'
