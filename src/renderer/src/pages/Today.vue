@@ -174,6 +174,9 @@ import { daysUntilGaokao, localDayKey } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 
 const store = useAppStore()
+/** 今天(YYYY-MM-DD)。用 ref 存:应用挂着跨天时,守望定时器发现日期变化就整页刷新 */
+const todayKey = ref(localDayKey(new Date()))
+let dayWatchTimer: ReturnType<typeof setInterval> | null = null
 const summary = ref<TodaySummary | null>(null)
 const intercepted = ref(0)
 const showManual = ref(false)
@@ -185,6 +188,7 @@ const weekRows = computed(() => store.weekRows)
 const weekStart = computed(() => store.weekStart)
 
 const days = computed(() => {
+  void todayKey.value // 跨天时重新计算倒计时
   const d = daysUntilGaokao(store.settings.gaokaoDate)
   return d === null ? null : Math.max(0, d)
 })
@@ -194,6 +198,7 @@ const gradB = computed(() => ((days.value ?? 0) <= 200 ? '#ffb65c' : '#ffd28c'))
 
 /** 自定义考试（如浙江首考）倒计时 */
 const extraDays = computed(() => {
+  void todayKey.value // 跨天时重新计算倒计时
   const d = store.settings.extraExamDate
   if (!d) return null
   const diff = new Date(d + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()
@@ -203,7 +208,6 @@ const extraDays = computed(() => {
 /* 艾宾浩斯复习：今天到期（含逾期补露）+ 明天预告 */
 const reviews = ref<ReviewRecord[]>([])
 const reviewsTomorrow = ref<ReviewRecord[]>([])
-const todayKey = localDayKey(new Date())
 
 async function loadReviews(): Promise<void> {
   try {
@@ -232,9 +236,19 @@ onMounted(() => {
   nextQuote()
   quoteTimer = setInterval(nextQuote, 30 * 60 * 1000)
   void loadReviews()
+  /* 跨天守望:应用挂着过夜后,日期一变就刷新复习卡/待办/今日概览 */
+  dayWatchTimer = setInterval(() => {
+    const k = localDayKey(new Date())
+    if (k === todayKey.value) return
+    todayKey.value = k
+    void loadReviews()
+    void store.refreshTasks()
+    void refreshSummary()
+  }, 30 * 1000)
 })
 onUnmounted(() => {
   if (quoteTimer) clearInterval(quoteTimer)
+  if (dayWatchTimer) clearInterval(dayWatchTimer)
 })
 
 function subjectColor(id: number | null): string {

@@ -204,7 +204,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
@@ -390,7 +390,9 @@ interface CalendarData {
 const calendar = ref<CalendarData>({ days: [], streak: 0, achievements: [] })
 const viewYear = ref(new Date().getFullYear())
 const viewMonth = ref(new Date().getMonth() + 1)
-const todayKeyStr = localDayKey()
+/** 今天(YYYY-MM-DD)。用 ref 存:页面挂着跨天时守望定时器刷新日历高亮与数据 */
+const todayKeyStr = ref(localDayKey())
+let dayWatchTimer: ReturnType<typeof setInterval> | null = null
 const exporting = ref(false)
 
 const dows = ['日', '一', '二', '三', '四', '五', '六']
@@ -501,7 +503,19 @@ async function refresh(): Promise<void> {
   drawShare()
 }
 
-onMounted(refresh)
+onMounted(() => {
+  void refresh()
+  /* 跨天守望:挂着过夜后日期一变就重刷统计与「今天」高亮 */
+  dayWatchTimer = setInterval(() => {
+    const k = localDayKey()
+    if (k === todayKeyStr.value) return
+    todayKeyStr.value = k
+    void refresh()
+  }, 30 * 1000)
+})
+onUnmounted(() => {
+  if (dayWatchTimer) clearInterval(dayWatchTimer)
+})
 </script>
 
 <style scoped>
