@@ -26,6 +26,9 @@
       <div v-if="settings.dreamSchool" class="f-dream drag" :title="settings.dreamSchool">
         🎯 {{ settings.dreamSchool }}
       </div>
+      <div v-if="settings.extraExamName && extraDays !== null" class="f-dream drag" :title="settings.extraExamName">
+        📅 {{ settings.extraExamName }} {{ extraDays }} 天
+      </div>
     </div>
 
     <!-- 计时模式 -->
@@ -153,6 +156,20 @@ const days = computed(() => {
   } catch {
     return null
   }
+})
+
+/** 跨天时强制重算倒计时(浮窗无日期守望,60s 心跳足够) */
+const dayTick = ref(0)
+const extraDayTimer = setInterval(() => { dayTick.value++ }, 60000)
+onBeforeUnmount(() => clearInterval(extraDayTimer))
+
+/** 自定义考试(如浙江首考)倒计时 */
+const extraDays = computed(() => {
+  void dayTick.value
+  const d = settings.value.extraExamDate
+  if (!d) return null
+  const diff = new Date(d + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()
+  return Number.isFinite(diff) ? Math.max(0, Math.round(diff / 86400000)) : null
 })
 
 const mode = computed<'timer' | 'plan'>(() => {
