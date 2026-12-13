@@ -11,7 +11,7 @@ import type {
   Task,
   TodaySummary
 } from '../../shared/types'
-import type { ForegroundInfo, StartPayload } from '../../shared/types'
+import type { ForegroundInfo, HeatmapStats, StartPayload } from '../../shared/types'
 import type { WebVisitRecord, CompanionStatus } from '../../shared/web-visit'
 import type { ReviewRecord } from '../../shared/types'
 
@@ -97,6 +97,7 @@ export const api = {
     }>('pc:stats:trend', days),
   statsPersonal: () =>
     window.pc.invoke<{ longestFocusSec: number; maxPomodorosInDay: number }>('pc:stats:personal'),
+  statsHeatmap: () => window.pc.invoke<HeatmapStats>('pc:stats:heatmap'),
   statsCalendar: () =>
     window.pc.invoke<{
       days: Array<{ dayKey: string; count: number; seconds: number; abandoned: number }>

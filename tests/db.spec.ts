@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Database as SqliteDatabase } from 'node-sqlite3-wasm'
 import { openDatabase, closeDatabase, run } from '../src/main/db'
 import type { DB } from '../src/main/db'
-import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, reviewsRepo } from '../src/main/db/repos'
+import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, reviewsRepo, statsRepo } from '../src/main/db/repos'
 import { defaultSettings, localDayKey } from '../src/shared/types'
 import type { ReviewRecord, PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
@@ -418,5 +418,54 @@ describe('tasksRepo.estimateMinutes 计划用时', () => {
     expect(t.title).toBe('迁移前任务')
     expect(t.estimatePomodoros).toBe(3)
     expect(t.estimateMinutes).toBeNull() // 旧数据回退语义
+  })
+})
+
+describe('statsRepo.heatmap', () => {
+  /** 构造本地时区某小时整的 ISO 时刻（分桶按本地小时，任意时区下结果稳定） */
+  function localIso(hour: number, minute = 0): string {
+    return new Date(2026, 11, 13, hour, minute, 0).toISOString()
+  }
+
+  it('24 小时分桶:completed 计入 done,abandoned 只计 total,running 忽略', () => {
+    pomodorosRepo.insert(db, pomoRecord({ startedAt: localIso(14), status: 'completed', endedAt: localIso(14, 25), actualSeconds: 1500 }))
+    pomodorosRepo.insert(db, pomoRecord({ startedAt: localIso(14, 30), status: 'abandoned' }))
+    pomodorosRepo.insert(db, pomoRecord({ startedAt: localIso(22), status: 'completed', endedAt: localIso(22, 25), actualSeconds: 1500 }))
+    pomodorosRepo.insert(db, pomoRecord({ startedAt: localIso(22, 30), status: 'completed', endedAt: localIso(22, 55), actualSeconds: 1500 }))
+    pomodorosRepo.insert(db, pomoRecord({ startedAt: localIso(23) })) // running 不计
+
+    const s = statsRepo.heatmap(db)
+    expect(s.byHour[14]).toMatchObject({ done: 1, total: 2 })
+    expect(s.byHour[22]).toMatchObject({ done: 2, total: 2 })
+    expect(s.totalDone).toBe(3)
+    expect(s.bestHour).toBe(22)
+    expect(s.byHour[23].total).toBe(0)
+  })
+
+  it('走神来源 Top5:剔除误报,按次数再按时长排序,计入对应小时', () => {
+    distractionsRepo.insert(db, distRecord({ processName: 'game.exe', startedAt: localIso(14, 5), durationSec: 60 }))
+    distractionsRepo.insert(db, distRecord({ processName: 'game.exe', startedAt: localIso(15, 5), durationSec: 60 }))
+    distractionsRepo.insert(db, distRecord({ processName: 'game.exe', startedAt: localIso(14, 6), durationSec: 999, isFalsePositive: true }))
+    distractionsRepo.insert(db, distRecord({ processName: 'weixin.exe', startedAt: localIso(20, 5), durationSec: 30 }))
+    distractionsRepo.insert(db, distRecord({ processName: 'weixin.exe', startedAt: localIso(20, 9), durationSec: 30 }))
+
+    const s = statsRepo.heatmap(db)
+    expect(s.topSources).toEqual([
+      { process: 'game.exe', count: 2, sec: 120 },
+      { process: 'weixin.exe', count: 2, sec: 60 }
+    ])
+    expect(s.byHour[14].distractCount).toBe(1)
+    expect(s.byHour[14].distractSec).toBe(60)
+    expect(s.byHour[15].distractCount).toBe(1)
+    expect(s.byHour[20].distractCount).toBe(2)
+    expect(s.totalDistractSec).toBe(180)
+  })
+
+  it('空库:全零与 bestHour=null', () => {
+    const s = statsRepo.heatmap(db)
+    expect(s.byHour).toHaveLength(24)
+    expect(s.byHour.every((h) => h.done === 0 && h.total === 0)).toBe(true)
+    expect(s.bestHour).toBeNull()
+    expect(s.topSources).toEqual([])
   })
 })

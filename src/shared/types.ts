@@ -435,6 +435,32 @@ export function daysUntilGaokao(gaokaoDate: string, from = new Date()): number |
   return Math.round((target.getTime() - today.getTime()) / 86400000)
 }
 
+/* ============ 时段统计（热力图 / 走神来源） ============ */
+
+export interface HourStat {
+  hour: number
+  /** 该时段完成的番茄数 */
+  done: number
+  /** 该时段全部已结束番茄数(含放弃) */
+  total: number
+  distractCount: number
+  distractSec: number
+}
+
+export interface DistractionSource {
+  process: string
+  count: number
+  sec: number
+}
+
+export interface HeatmapStats {
+  byHour: HourStat[]
+  topSources: DistractionSource[]
+  bestHour: number | null
+  totalDone: number
+  totalDistractSec: number
+}
+
 /* ============ 共享载荷（IPC） ============ */
 
 /** 开始专注的 IPC 载荷 */

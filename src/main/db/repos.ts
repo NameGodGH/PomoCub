@@ -21,6 +21,9 @@ import type {
   DistractionKind,
   DistractionRecord,
   GuardMode,
+  HeatmapStats,
+  HourStat,
+  DistractionSource,
   PomodoroRecord,
   QuickNoteRecord,
   RepeatRule,
@@ -487,6 +490,52 @@ export const distractionsRepo = {
       db,
       'SELECT process_name, COUNT(*) count FROM distractions WHERE is_false_positive = 1 GROUP BY process_name ORDER BY count DESC'
     ).map((r) => ({ processName: r.process_name, count: Number(r.count) }))
+  }
+}
+
+/* ===================== 时段统计（热力图 / 走神来源） ===================== */
+
+export const statsRepo = {
+  /** 24 小时专注热力 + 走神来源 Top5。全部历史、本地时区分桶、走神剔除误报。 */
+  heatmap(db: DB): HeatmapStats {
+    const byHour: HourStat[] = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      done: 0,
+      total: 0,
+      distractCount: 0,
+      distractSec: 0
+    }))
+    let totalDone = 0
+    for (const p of pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')) {
+      if (p.status === 'running') continue
+      const h = new Date(p.startedAt).getHours()
+      if (!Number.isFinite(h) || h < 0 || h > 23) continue
+      byHour[h].total++
+      if (p.status === 'completed') {
+        byHour[h].done++
+        totalDone++
+      }
+    }
+    const procAgg = new Map<string, DistractionSource>()
+    let totalDistractSec = 0
+    for (const d of distractionsRepo.listAll(db)) {
+      if (d.isFalsePositive) continue
+      const h = new Date(d.startedAt).getHours()
+      if (!Number.isFinite(h) || h < 0 || h > 23) continue
+      byHour[h].distractCount++
+      byHour[h].distractSec += d.durationSec
+      totalDistractSec += d.durationSec
+      const cur = procAgg.get(d.processName) ?? { process: d.processName, count: 0, sec: 0 }
+      cur.count++
+      cur.sec += d.durationSec
+      procAgg.set(d.processName, cur)
+    }
+    const topSources = [...procAgg.values()].sort((a, b) => b.count - a.count || b.sec - a.sec).slice(0, 5)
+    let bestHour: number | null = null
+    for (const s of byHour) {
+      if (s.done > 0 && (bestHour === null || s.done > byHour[bestHour].done)) bestHour = s.hour
+    }
+    return { byHour, topSources, bestHour, totalDone, totalDistractSec }
   }
 }
 

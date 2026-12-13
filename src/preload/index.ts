@@ -49,6 +49,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:stats:records',
   'pc:stats:personal',
   'pc:stats:calendar',
+  'pc:stats:heatmap',
   'pc:export:csv',
   'pc:manual:add',
   'pc:backup:export',

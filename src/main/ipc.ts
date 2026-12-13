@@ -7,7 +7,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
 import { all, get, run } from './db'
-import { distractionsRepo, notesRepo, pomodorosRepo, reviewsRepo, settingsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
+import { distractionsRepo, notesRepo, pomodorosRepo, reviewsRepo, settingsRepo, statsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
@@ -322,6 +322,9 @@ export function registerIpc(ctx: IpcContext): void {
   /** 今天的网站访问（伴生扩展，一期只统计不拦截） */
   ipcMain.handle('pc:stats:web', () => ({ records: webVisitsRepo.byDay(db, localDayKey()) }))
   ipcMain.handle('pc:stats:records', (_e, limit = 50) => pomodorosRepo.listRecent(db, limit))
+
+  /** 高效时段热力 + 走神来源 Top5（全部历史,本地时区分桶） */
+  ipcMain.handle('pc:stats:heatmap', () => statsRepo.heatmap(db))
   ipcMain.handle('pc:stats:personal', () => pomodorosRepo.records(db))
 
   /** 打卡日历 + 成就墙：全历史聚合（学生数据量小，聚合后很紧凑） */

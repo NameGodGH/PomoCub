@@ -36,6 +36,38 @@
           </div>
         </div>
       </div>
+
+      <!-- 高效时段热力 + 走神来源 -->
+      <div class="card block">
+        <h3>⏰ 高效时段</h3>
+        <div v-if="!heat || heat.totalDone === 0" class="empty">
+          完成第一个番茄后，这里会告诉你一天中你最专注的时段。
+        </div>
+        <template v-else>
+          <div class="heat">
+            <div class="heat-col" v-for="h in heat.byHour" :key="h.hour" :title="heatTitle(h)">
+              <div class="heat-bar" :style="{ height: heatHeight(h) + 'px' }" :class="{ best: h.hour === heat.bestHour, hasd: h.distractCount > 0 }"></div>
+              <span class="heat-label" v-if="h.hour % 3 === 0">{{ h.hour }}</span><span class="heat-label" v-else></span>
+            </div>
+          </div>
+          <p class="hint" v-if="heat.bestHour !== null">
+            🏆 你的黄金时段是 <b>{{ heat.bestHour }}~{{ heat.bestHour + 1 }} 点</b> —— 历史共完成 {{ heat.totalDone }} 个番茄，走神合计约 {{ Math.round(heat.totalDistractSec / 60) }} 分钟。重要任务尽量排在黄金时段。
+          </p>
+        </template>
+        <template v-if="heat && heat.topSources.length > 0">
+          <div class="sec-head src-head">
+            <h3>🙈 走神来源 Top5</h3>
+            <span class="wk-start">已剔除误报</span>
+          </div>
+          <div class="dist">
+            <div class="dist-row" v-for="w in heat.topSources" :key="w.process" :title="w.process">
+              <span class="d-name">{{ w.process }}</span>
+              <div class="d-bar"><i :style="{ width: srcBar(w) + '%' }"></i></div>
+              <span class="d-val">{{ w.count }} 次 · {{ Math.round(w.sec / 60) }} 分钟</span>
+            </div>
+          </div>
+        </template>
+      </div>
     </div>
 
     <!-- 网站使用（伴生扩展，一期只统计；设置里可关） -->
@@ -209,7 +241,7 @@ import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
 import { buildDailyReport, formatDailyReport, buildWeeklyReport, formatWeeklyReport } from '../../../shared/report'
-import type { DistractionRecord } from '../../../shared/types'
+import type { DistractionRecord, HeatmapStats } from '../../../shared/types'
 import { firstWeekdayOfMonth, heatLevel, monthDayKeys } from '../../../shared/badges'
 import type { DayHeat } from '../../../shared/badges'
 import { localDayKey, daysUntilGaokao } from '../../../shared/types'
@@ -225,6 +257,7 @@ const intercepted = ref(0)
 const dist = ref<Array<{ subjectId: number | null; seconds: number; count: number }>>([])
 const trend = ref<Array<{ dayKey: string; seconds: number; count: number; abandoned: number }>>([])
 const dists = ref<DistractionRecord[]>([])
+const heat = ref<HeatmapStats | null>(null)
 const rec = ref({ longestFocusSec: 0, maxPomodorosInDay: 0 })
 const weekRows = ref<WeekSubjectRow[]>([])
 const weekStart = ref('')
@@ -474,20 +507,35 @@ function barHeight(count: number): number {
   return 10 + (count / max) * 120
 }
 
+/* ---- 高效时段热力 ---- */
+const heatMaxDone = computed(() => Math.max(1, ...(heat.value?.byHour ?? []).map((h) => h.done)))
+function heatHeight(h: { done: number }): number {
+  if (h.done === 0) return 3
+  return 10 + (h.done / heatMaxDone.value) * 96
+}
+const maxSrcCount = computed(() => Math.max(1, ...(heat.value?.topSources ?? []).map((w) => w.count)))
+function srcBar(w: { count: number }): number {
+  return Math.max(6, (w.count / maxSrcCount.value) * 100)
+}
+function heatTitle(h: { hour: number; done: number; total: number; distractCount: number }): string {
+  return h.hour + '~' + (h.hour + 1) + ' 时:完成 ' + h.done + '/' + h.total + ',走神 ' + h.distractCount + ' 次'
+}
+
 async function markFp(d: DistractionRecord): Promise<void> {
   await api.markFalsePositive(d.id, !d.isFalsePositive)
   await refresh()
 }
 
 async function refresh(): Promise<void> {
-  const [today, subj, tr, personal, cal, wk, webs] = await Promise.all([
+  const [today, subj, tr, personal, cal, wk, webs, hm] = await Promise.all([
     api.statsToday(),
     api.statsSubject(),
     api.statsTrend(7),
     api.statsPersonal(),
     api.statsCalendar(),
     api.statsWeek(),
-    api.statsWeb()
+    api.statsWeb(),
+    api.statsHeatmap()
   ])
   summary.value = today.summary
   intercepted.value = today.intercepted
@@ -499,6 +547,7 @@ async function refresh(): Promise<void> {
   weekRows.value = wk.rows
   weekStart.value = wk.weekStart
   web.value = webs.records
+  heat.value = hm
   calib.value = calibrateEstimates(await api.listTasks(), store.subjects)
   drawShare()
 }
@@ -639,6 +688,55 @@ onUnmounted(() => {
 .bar-label {
   font-size: 10px;
   color: var(--text-2);
+}
+
+/* 高效时段热力:24 根小时柱 */
+.heat {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 132px;
+  padding: 0 4px;
+}
+
+.heat-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+
+.heat-bar {
+  width: 100%;
+  max-width: 14px;
+  min-height: 3px;
+  border-radius: 3px 3px 2px 2px;
+  background: linear-gradient(180deg, var(--primary), var(--accent));
+  opacity: 0.88;
+}
+
+.heat-bar.hasd {
+  box-shadow: 0 -2px 0 0 #e5484d inset;
+}
+
+.heat-bar.best {
+  opacity: 1;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.heat-label {
+  font-size: 9px;
+  color: var(--text-2);
+  min-height: 12px;
+  line-height: 12px;
+}
+
+.src-head {
+  margin-top: 14px;
 }
 
 .sec-head {
