@@ -365,6 +365,19 @@ describe('reviewsRepo（艾宾浩斯队列）', () => {
     reviewsRepo.complete(db, r.id, '2026-12-30')
     expect(reviewsRepo.complete(db, r.id, '2027-01-02')).toBeUndefined()
   })
+
+  it('graduate 直接毕业不再排下一轮（艾宾浩斯关闭场景）', () => {
+    const r = reviewsRepo.enqueueForTask(db, { id: 1, title: '单词' }, '2026-12-01')
+    const g = reviewsRepo.graduate(db, r.id)
+    expect(g?.status).toBe('graduated')
+    // 不像 complete 那样推进 stage / due
+    expect(g?.stage).toBe(1)
+    expect(g?.dueDayKey).toBe('2026-12-02')
+    expect(reviewsRepo.dueOn(db, '2027-01-01')).toHaveLength(0)
+    // 已毕业/不存在 id 再 graduate 幂等返回 undefined
+    expect(reviewsRepo.graduate(db, r.id)).toBeUndefined()
+    expect(reviewsRepo.graduate(db, 999)).toBeUndefined()
+  })
 })
 
 describe('tasksRepo.listToday 今日堆积回归', () => {

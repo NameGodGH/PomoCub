@@ -641,6 +641,14 @@ export const reviewsRepo = {
     return this.byId(db, id)
   },
 
+  /** 直接毕业（艾宾浩斯开关关闭时：完成复习不再排下一轮） */
+  graduate(db: DB, id: number): ReviewRecord | undefined {
+    const cur = this.byId(db, id)
+    if (!cur || cur.status !== 'pending') return undefined
+    run(db, "UPDATE review_items SET status = 'graduated' WHERE id = ?", id)
+    return this.byId(db, id)
+  },
+
   /** 全库条数（诊断仅计数用） */
   countAll(db: DB): number {
     return get<{ c: number }>(db, 'SELECT COUNT(*) AS c FROM review_items')?.c ?? 0

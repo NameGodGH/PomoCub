@@ -264,7 +264,11 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:reviews:due', () => reviewsRepo.dueOn(db, localDayKey()))
   ipcMain.handle('pc:reviews:scheduled-tomorrow', () => reviewsRepo.scheduledOn(db, localDayKey(new Date(Date.now() + 24 * 60 * 60 * 1000))))
   ipcMain.handle('pc:reviews:complete', (_e, id: number) => {
-    const r = reviewsRepo.complete(db, id, localDayKey())
+    // 艾宾浩斯已关闭：完成即毕业，不再推进到下一阶段（不再产生新的复习安排）
+    const r =
+      ctx.getSettings().ebbinghausEnabled === false
+        ? reviewsRepo.graduate(db, id)
+        : reviewsRepo.complete(db, id, localDayKey())
     windows.broadcast('reviews-changed')
     return r
   })

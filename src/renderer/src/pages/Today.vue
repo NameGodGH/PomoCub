@@ -56,7 +56,7 @@
     </div>
 
     <!-- 艾宾浩斯复习 -->
-    <div v-if="reviews.length" class="card review-card">
+    <div v-if="reviews.length && store.settings.ebbinghausEnabled !== false" class="card review-card">
       <div class="tl-head">
         <h3>🔁 今天该复习</h3>
         <span class="hint">遗忘曲线安排 · 共 {{ reviews.length }} 项</span>

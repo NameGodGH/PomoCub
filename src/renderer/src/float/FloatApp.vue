@@ -237,8 +237,10 @@ body {
 
 <style scoped>
 .float {
-  width: 100vw;
-  height: 100vh;
+  /* Windows 无边框窗口带约 2px 隐形 resize 边,内容铺满 100vw/vh 时下侧圆角会被窗口裁成直角:
+     四边各缩 2px,圆角完整可见 */
+  position: fixed;
+  inset: 2px;
   background: var(--card);
   border-radius: 18px;
   border: 1px solid var(--border);
