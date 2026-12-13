@@ -102,15 +102,6 @@
       </div>
     </section>
 
-    <!-- 艾宾浩斯复习 -->
-    <section class="card">
-      <h3>🔁 艾宾浩斯复习</h3>
-      <div class="rows">
-        <label class="chk"><input type="checkbox" v-model="f.ebbinghausEnabled" @change="save" />完成任务后按遗忘曲线自动安排复习</label>
-        <p class="hint">开启后每完成一个任务，「今天」页会出现复习卡：第 1、2、4、7、15 天各提醒一次；点「记住了」进入下一阶段，五阶段走完自动毕业。</p>
-      </div>
-    </section>
-
     <!-- 关于 -->
     <section class="card">
       <h3>🌙 就寝锁</h3>

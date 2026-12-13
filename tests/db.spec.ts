@@ -9,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Database as SqliteDatabase } from 'node-sqlite3-wasm'
 import { openDatabase, closeDatabase, run } from '../src/main/db'
 import type { DB } from '../src/main/db'
-import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, reviewsRepo, statsRepo } from '../src/main/db/repos'
+import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, statsRepo } from '../src/main/db/repos'
 import { defaultSettings, localDayKey } from '../src/shared/types'
-import type { ReviewRecord, PomodoroRecord, DistractionRecord } from '../src/shared/types'
+import type { PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
 function addDaysForTest(n: number): string {
   const d = new Date()
@@ -316,67 +316,6 @@ describe('webVisitsRepo', () => {
     ])
     expect(webVisitsRepo.byDay(db, oldKey).length).toBe(0)
     expect(webVisitsRepo.byDay(db, localDayKey()).length).toBe(1)
-  })
-})
-
-/* ---------- 艾宾浩斯复习 ---------- */
-describe('reviewsRepo（艾宾浩斯队列）', () => {
-  it('任务完成入队：第 1 阶段次日到期', () => {
-    const r = reviewsRepo.enqueueForTask(db, { id: 1, subjectId: 2, title: '背英语单词' }, '2026-12-12')
-    expect(r.stage).toBe(1)
-    expect(r.dueDayKey).toBe('2026-12-13')
-    expect(r.status).toBe('pending')
-    expect(r.title).toBe('背英语单词')
-  })
-
-  it('dueOn：当天不含未到期项，含过期项（补露）', () => {
-    reviewsRepo.enqueueForTask(db, { id: 1, title: '明天到期' }, '2026-12-12')
-    reviewsRepo.enqueueForTask(db, { id: 2, title: '上周就该复习' }, '2026-12-01')
-    expect(reviewsRepo.dueOn(db, '2026-12-12')).toHaveLength(1) // 只含过期项
-    expect(reviewsRepo.dueOn(db, '2026-12-13')).toHaveLength(2) // 次日两个都到期
-  })
-
-  it('complete：推进阶段 1→2，due 按间隔顺延', () => {
-    const r1 = reviewsRepo.enqueueForTask(db, { id: 1, title: '古诗' }, '2026-12-01')
-    const r2 = reviewsRepo.complete(db, r1.id, '2026-12-02')
-    expect(r2?.stage).toBe(2)
-    expect(r2?.dueDayKey).toBe('2026-12-04')
-    expect(r2?.status).toBe('pending')
-  })
-
-  it('五阶段走完毕业：complete 返回 graduated', () => {
-    let r: ReviewRecord | undefined = reviewsRepo.enqueueForTask(db, { id: 1, title: '公式' }, '2026-12-01')
-    const days = ['2026-12-02', '2026-12-04', '2026-12-08', '2026-12-15', '2026-12-30']
-    for (let i = 0; i < days.length; i++) {
-      expect(r?.dueDayKey).toBe(days[i])
-      r = reviewsRepo.complete(db, r!.id, days[i])
-    }
-    expect(r?.status).toBe('graduated')
-    expect(reviewsRepo.dueOn(db, '2027-01-01')).toHaveLength(0)
-  })
-
-  it('已毕业/不存在的 id complete 返回 undefined', () => {
-    expect(reviewsRepo.complete(db, 999, '2026-12-12')).toBeUndefined()
-    const r = reviewsRepo.enqueueForTask(db, { id: 1, title: 'x' }, '2026-12-01')
-    reviewsRepo.complete(db, r.id, '2026-12-02')
-    reviewsRepo.complete(db, r.id, '2026-12-04')
-    reviewsRepo.complete(db, r.id, '2026-12-08')
-    reviewsRepo.complete(db, r.id, '2026-12-15')
-    reviewsRepo.complete(db, r.id, '2026-12-30')
-    expect(reviewsRepo.complete(db, r.id, '2027-01-02')).toBeUndefined()
-  })
-
-  it('graduate 直接毕业不再排下一轮（艾宾浩斯关闭场景）', () => {
-    const r = reviewsRepo.enqueueForTask(db, { id: 1, title: '单词' }, '2026-12-01')
-    const g = reviewsRepo.graduate(db, r.id)
-    expect(g?.status).toBe('graduated')
-    // 不像 complete 那样推进 stage / due
-    expect(g?.stage).toBe(1)
-    expect(g?.dueDayKey).toBe('2026-12-02')
-    expect(reviewsRepo.dueOn(db, '2027-01-01')).toHaveLength(0)
-    // 已毕业/不存在 id 再 graduate 幂等返回 undefined
-    expect(reviewsRepo.graduate(db, r.id)).toBeUndefined()
-    expect(reviewsRepo.graduate(db, 999)).toBeUndefined()
   })
 })
 

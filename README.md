@@ -45,7 +45,6 @@
 | 🌐 **网站使用统计**（v0.2.6） | 配合 Chrome/Edge 伴生扩展，自动记录今天在各个网站花了多少时间，日报一目了然 |
 | 🎨 **主题装扮**（v0.2.6） | 5 套配色主题（奶油/樱花/薄荷/海洋/墨色）+ 悬浮窗小熊装扮徽章 |
 | 🚫 **网站拦截**（v0.2.7） | 专注中自动拦截名单内网站（去 bilibili.com 之类的域名即可，含全部子域），跳转到小熊提醒页；休息放行、结束专注自动恢复。需 Chrome/Edge 伴生扩展，温和模式即生效 |
-| 🔁 **艾宾浩斯复习**（v0.2.7） | 完成任务自动按遗忘曲线排复习：第 1/2/4/7/15 天各提醒一次，今日页复习卡点「🧠 记住了」进下一阶段，五轮走完自动毕业 |
 
 ## 📥 下载与运行
 
@@ -99,7 +98,7 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 - [x] V1.x（v0.2.4 已交付）：打卡日历 🗓️、成就徽章 🎖️、休息提醒 ☕、每日专注目标 🎯、数据导出 📤
 - [x] V1.x（v0.2.5 已交付）：科目周目标 🎯、数据备份/恢复 📦、估时校准 ⏱️、专注分享卡 🖼️、休眠提醒限流 😴
 - [x] V1.x（v0.2.6 已交付）：网站使用统计 🌐、主题装扮 🎨（5 套配色 + 小熊徽章）
-- [x] V1.x（v0.2.7 已交付）：网站拦截二期 🚫（专注时温和拦截名单网站）、艾宾浩斯复习 🔁（五阶段遗忘曲线）
+- [x] V1.x（v0.2.7 已交付）：网站拦截二期 🚫（专注时温和拦截名单网站）
 - [ ] V2.x：桌面宠物、更多陪伴玩法
 - 完整规划见 [小熊番茄功能设计-V1.0.md](./小熊番茄功能设计-V1.0.md)
 
@@ -135,7 +134,7 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🗓️ **New in v0.2.4** — check-in calendar with streaks, 12 achievement badges, eye/water/stretch rest reminders, daily focus goal (today page + floating widget + tray), one-click CSV export.
 - 🎯 **New in v0.2.5** — per-subject weekly goals, full JSON backup & restore, task-estimate calibration, shareable focus achievement card, sleep-resume reminder throttling.
 - 🌐🎨 **New in v0.2.6** — per-website usage stats (via companion extension), 5 color themes + bear badge dress-up for the floating widget.
-- 🚫🔁 **New in v0.2.7** — website blocking during focus sessions (gentle mode, companion extension, redirects listed domains to a friendly bear page) and Ebbinghaus spaced-repetition queue (1/2/4/7/15-day stages, auto-enqueued on task completion).
+- 🚫 **New in v0.2.7** — website blocking during focus sessions (gentle mode, companion extension, redirects listed domains to a friendly bear page).
 
 **Download** — grab `PomoCub-0.2.7-Setup.exe` (installer, recommended) or `PomoCub-0.2.7-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
 

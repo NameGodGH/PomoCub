@@ -235,22 +235,8 @@ export interface AppSettings {
   webBlockEnabled: boolean
   /** 拦截域名名单（专注中生效，去 www. 后匹配自身及全部子域） */
   webBlocklist: string[]
-  /** 艾宾浩斯复习：任务完成自动按遗忘曲线排复习队列 */
-  ebbinghausEnabled: boolean
 }
 
-/** 艾宾浩斯复习队列条目（review_items 表投影） */
-export interface ReviewRecord {
-  id: number
-  taskId: number | null
-  subjectId: number | null
-  title: string
-  /** 复习阶段 1..5（走完即毕业） */
-  stage: number
-  createdDayKey: string
-  dueDayKey: string
-  status: 'pending' | 'graduated'
-}
 
 /* ============ 内置名单库（进程名统一小写） ============ */
 
@@ -411,8 +397,7 @@ export function defaultSettings(): AppSettings {
     floatDress: 'none',
     webStatsEnabled: true,
     webBlockEnabled: false,
-    webBlocklist: [],
-    ebbinghausEnabled: true
+    webBlocklist: []
   }
 }
 

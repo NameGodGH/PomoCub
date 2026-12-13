@@ -7,7 +7,7 @@ import os from 'node:os'
 import { join } from 'node:path'
 import type { DB } from './db'
 import { all, get, run } from './db'
-import { distractionsRepo, notesRepo, pomodorosRepo, reviewsRepo, settingsRepo, statsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
+import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, statsRepo, subjectsRepo, tasksRepo, webVisitsRepo } from './db/repos'
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
@@ -150,16 +150,6 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:tasks:complete', (_e, id: number) => {
     const prev = tasksRepo.byId(db, id)
     const t = tasksRepo.complete(db, id)
-    // 艾宾浩斯：完成任务 → 自动排第 1 阶段复习（次日到期）
-    // prev.status === 'done' 说明是重复完成（如取消后再次勾选），上面已幂等返回，这里不再重复排复习
-    if (prev && prev.status !== 'done' && ctx.getSettings().ebbinghausEnabled !== false) {
-      try {
-        reviewsRepo.enqueueForTask(db, prev, localDayKey())
-        windows.broadcast('reviews-changed')
-      } catch (e) {
-        log.warn('[reviews] enqueue failed: ' + String(e))
-      }
-    }
     windows.broadcast('tasks-changed')
     return t
   })
@@ -260,18 +250,6 @@ export function registerIpc(ctx: IpcContext): void {
     distractionsRepo.markFalsePositive(db, p.id, p.flag)
   })
 
-  /* ---------- 艾宾浩斯复习 ---------- */
-  ipcMain.handle('pc:reviews:due', () => reviewsRepo.dueOn(db, localDayKey()))
-  ipcMain.handle('pc:reviews:scheduled-tomorrow', () => reviewsRepo.scheduledOn(db, localDayKey(new Date(Date.now() + 24 * 60 * 60 * 1000))))
-  ipcMain.handle('pc:reviews:complete', (_e, id: number) => {
-    // 艾宾浩斯已关闭：完成即毕业，不再推进到下一阶段（不再产生新的复习安排）
-    const r =
-      ctx.getSettings().ebbinghausEnabled === false
-        ? reviewsRepo.graduate(db, id)
-        : reviewsRepo.complete(db, id, localDayKey())
-    windows.broadcast('reviews-changed')
-    return r
-  })
   ipcMain.handle('pc:monitor:foreground', () => monitor.getForegroundNow())
   ipcMain.handle('pc:monitor:foreign-foreground', () => monitor.getLastForeignForeground())
 
@@ -395,7 +373,7 @@ export function registerIpc(ctx: IpcContext): void {
       const pomodoros = dumpTable('pomodoros')
       const distractions = dumpTable('distractions')
       const quickNotes = dumpTable('quick_notes')
-      const reviews = dumpTable('review_items') // 艾宾浩斯复习计划随备份走
+      const reviews: unknown[] = [] // 艾宾浩斯已移除：恒空，保持 schema 2 备份结构（旧版可导入）
       const payload = {
         app: 'pomocub',
         schema: BACKUP_SCHEMA, // 与 validateBackup 校验共用一个常量，升版不再两头改
@@ -452,7 +430,7 @@ export function registerIpc(ctx: IpcContext): void {
     try {
       db.exec('BEGIN IMMEDIATE')
       // web_visits 不进备份（一期只留当天，也不入 payload），恢复后清空保持「回到备份时刻」语义
-      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects', 'web_visits', 'review_items']) {
+      for (const t of ['pomodoros', 'distractions', 'quick_notes', 'tasks', 'subjects', 'web_visits']) {
         db.exec(`DELETE FROM ${t}`)
       }
       db.exec('DELETE FROM active_state') // 运行时状态不随备份走
@@ -472,11 +450,7 @@ export function registerIpc(ctx: IpcContext): void {
         'started_at', 'ended_at', 'duration_sec', 'kind', 'is_false_positive'
       ])
       insertRows('quick_notes', payload.quickNotes, ['id', 'pomodoro_id', 'content', 'created_at'])
-      // 老版本备份（schema<2）没有 reviews 段：validateBackup 兜底为空数组，导入后复习计划为空（与备份时刻一致）
-      insertRows('review_items', payload.reviews, [
-        'id', 'task_id', 'subject_id', 'title', 'stage',
-        'created_day_key', 'due_day_key', 'status'
-      ])
+      // 艾宾浩斯已移除：旧备份里的 reviews 段直接丢弃（复习表已不存在，不再恢复复习计划）
       if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
         // 老版本备份缺新字段时用默认值兜底（settingsRepo.load 也是这个合并策略）
         settingsRepo.save(db, { ...defaultSettings(), ...(payload.settings as Partial<AppSettings>) })
@@ -492,7 +466,7 @@ export function registerIpc(ctx: IpcContext): void {
           pomodoros: payload.pomodoros.length,
           distractions: payload.distractions.length,
           quickNotes: payload.quickNotes.length,
-          reviews: payload.reviews.length
+          reviews: 0
         }
       }
     } catch (err) {

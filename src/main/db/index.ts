@@ -109,17 +109,6 @@ DELETE FROM web_visits WHERE id NOT IN (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_web_visits_row ON web_visits(domain, started_at, duration_sec);
 
-CREATE TABLE IF NOT EXISTS review_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER,
-  subject_id INTEGER,
-  title TEXT NOT NULL,
-  stage INTEGER NOT NULL DEFAULT 1,
-  created_day_key TEXT NOT NULL,
-  due_day_key TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending'
-);
-CREATE INDEX IF NOT EXISTS idx_review_due ON review_items(status, due_day_key);
 `
 
 /** 打开（或复用）数据库连接并执行迁移 */
@@ -136,6 +125,8 @@ export function openDatabase(userDataDir: string): DB {
 
 /** 增量迁移：CREATE TABLE IF NOT EXISTS 不会给老库补新列，这里按列名检查补齐 */
 function migrate(db: DB): void {
+  // 艾宾浩斯复习功能已移除：老库一并清掉复习表（队列数据随功能退役）
+  db.exec('DROP TABLE IF EXISTS review_items')
   const cols = all<{ name: string }>(db, 'PRAGMA table_info(tasks)')
   if (!cols.some((c) => c.name === 'estimate_minutes')) {
     db.exec('ALTER TABLE tasks ADD COLUMN estimate_minutes INTEGER')
