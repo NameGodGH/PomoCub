@@ -64,17 +64,9 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:settings:get', () => ctx.getSettings())
 
   ipcMain.handle('pc:settings:patch', (_e, patch: Partial<AppSettings>) => {
-    const before = ctx.getSettings()
+    // 自启注册/浮窗显隐/穿透等副作用统一在 onSettingsChanged 生效（备份导入路径共用同一套）
     const next = ctx.saveSettings(patch)
     ctx.onSettingsChanged(next)
-    // 开机自启即时生效
-    if (patch.autoLaunch !== undefined && patch.autoLaunch !== before.autoLaunch) {
-      app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
-    }
-    if (patch.floatClickThrough !== undefined) windows.setFloatClickThrough(patch.floatClickThrough)
-    // webStatsEnabled 由 onSettingsChanged 里 companion.setEnabled 统一生效（备份导入路径同样覆盖）
-    if (patch.floatEnabled === false) windows.hideFloat()
-    if (patch.floatEnabled === true) windows.showFloat()
     return next
   })
 

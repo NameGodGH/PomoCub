@@ -252,6 +252,8 @@ async function main(): Promise<void> {
     },
     sleepGuard,
     onSettingsChanged: (s) => {
+      // 内存变量必须回写：备份导入等不经 saveSettings 的路径，闭包（拦截名单/就寝锁/白名单/更新检查）才能读到新值
+      settings = s
       windows.setSettings(s)
       tray.setGaokaoDate(s.gaokaoDate)
       tray.setClickThroughActive(s.floatClickThrough === true)
@@ -263,6 +265,12 @@ async function main(): Promise<void> {
         domains: Array.isArray(s.webBlocklist) ? s.webBlocklist : [],
         focusActive: blockFocusing
       })
+      // 副作用统一收拢在这里，设置页 patch 与备份导入走同一套：
+      // 开机自启显式传 openAtLogin（Electron 缺省 false，不传等于移除登录项——曾经「开启自启」从未生效）
+      app.setLoginItemSettings({ openAtLogin: s.autoLaunch === true, openAsHidden: true, path: process.execPath, args: ['--hidden'] })
+      if (s.floatEnabled === true) windows.showFloat()
+      if (s.floatEnabled === false) windows.hideFloat()
+      windows.setFloatClickThrough(s.floatClickThrough === true)
       windows.broadcast('settings-changed', s)
     },
     checkUpdate: (manual) => runUpdateCheck(manual)
@@ -272,7 +280,8 @@ async function main(): Promise<void> {
   windows.mainWindow()
   if (settings.floatEnabled) windows.floatWindow()
   if (settings.autoLaunch) {
-    app.setLoginItemSettings({ openAsHidden: true, path: process.execPath, args: ['--hidden'] })
+    // openAtLogin 必须显式 true（缺省 false 会移除登录项）
+    app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true, path: process.execPath, args: ['--hidden'] })
   }
   if (!process.argv.includes('--hidden')) windows.showMain()
 
