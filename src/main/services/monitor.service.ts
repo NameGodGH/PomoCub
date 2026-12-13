@@ -96,6 +96,8 @@ export class MonitorService {
     const idleSec = this.idleSeconds()
     if (active && idleSec >= IDLE_THRESHOLD_SEC) {
       if (this.awayId === null) {
+        // 离开即结段：锁屏/挂机期间 wander 不再计时，避免与 away 双计同一段时间
+        this.closeWander(dt)
         this.awayStart = now
         this.awayId = this.deps.recordDistraction('away', null, new Date(now).toISOString())
         this.deps.onEvent({ type: 'away-start' })
@@ -117,6 +119,8 @@ export class MonitorService {
     if (name !== this.selfProcess && name !== 'electron.exe') {
       this.lastForeign = { info: fg, at: new Date(now).toISOString() }
     }
+
+    if (this.awayId !== null) return // 离开计时中：分心段已结且不再新开（挂机不算分心）
 
     if (!active) {
       this.closeWander(dt)

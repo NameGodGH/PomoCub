@@ -16,16 +16,23 @@ export interface HotkeyActions {
 }
 
 export class HotkeyService {
-  constructor(private actions: HotkeyActions) {}
+  constructor(private actions: HotkeyActions, private log?: { warn(msg: string): void }) {}
 
   registerAll(): void {
-    try {
-      globalShortcut.register('Alt+Shift+S', () => this.actions.onToggle())
-      globalShortcut.register('Alt+Shift+Q', () => this.actions.onQuickAdd())
-      globalShortcut.register('Alt+Shift+N', () => this.actions.onQuickNote())
-      globalShortcut.register('Alt+Shift+M', () => this.actions.onShowMain())
-    } catch (e) {
-      void e // 快捷键被占用时仅跳过
+    const bindings: Array<[string, () => void]> = [
+      ['Alt+Shift+S', () => this.actions.onToggle()],
+      ['Alt+Shift+Q', () => this.actions.onQuickAdd()],
+      ['Alt+Shift+N', () => this.actions.onQuickNote()],
+      ['Alt+Shift+M', () => this.actions.onShowMain()]
+    ]
+    for (const [accelerator, fn] of bindings) {
+      try {
+        // 注意：register 被占用时返回 false 而不是抛异常，必须检查返回值
+        const ok = globalShortcut.register(accelerator, fn)
+        if (!ok) this.log?.warn('[hotkey] 快捷键注册失败（可能被其他软件占用）：' + accelerator)
+      } catch (e) {
+        this.log?.warn('[hotkey] 快捷键注册异常：' + accelerator + ' ' + String(e))
+      }
     }
   }
 

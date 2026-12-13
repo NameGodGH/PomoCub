@@ -330,6 +330,51 @@ describe('离开检测（两档通用）', () => {
     m.stop()
   })
 
+  it('锁屏/挂机（idle 高）→ 立即结掉未关的 wander 段，不与 away 双计', () => {
+    fns = fakeFns('game.exe', 0)
+    const d = memDeps({ settings: { blacklist: ['game.exe'] } })
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000) // tick1：wander 开段（now=1000）
+    fns.setIdle(600)
+    vi.advanceTimersByTime(1000) // tick2：away 触发，wander 必须先结（dur=1，不含离开时长）
+
+    const wanderEnd = d.events.find((e) => e.type === 'wander-end')
+    expect(wanderEnd).toBeDefined()
+    if (wanderEnd?.type === 'wander-end') expect(wanderEnd.durationSec).toBe(1)
+    // away 段此刻仍开着（不结），只有 wander 段在离开瞬间结算
+    expect(d.closed).toEqual([{ id: 1, durationSec: 1 }])
+    expect(d.records).toEqual([
+      { id: 1, kind: 'wander', process: 'game.exe' },
+      { id: 2, kind: 'away', process: null }
+    ])
+    m.stop()
+  })
+
+  it('away 结束后回到同一违规软件 → 开新段而非续段（解锁回原窗口不吞掉离开时长）', () => {
+    fns = fakeFns('game.exe', 0)
+    const d = memDeps({ settings: { blacklist: ['game.exe'] } })
+    const m = make(d)
+    m.start(1000)
+    vi.advanceTimersByTime(1000) // wander 开段
+    fns.setIdle(600)
+    vi.advanceTimersByTime(1000) // away 开段，wander 结束
+    fns.setIdle(0)
+    vi.advanceTimersByTime(1000) // 回到同一 game.exe：away 结束 + wander 开新段
+
+    expect(d.records).toEqual([
+      { id: 1, kind: 'wander', process: 'game.exe' },
+      { id: 2, kind: 'away', process: null },
+      { id: 3, kind: 'wander', process: 'game.exe' }
+    ])
+    expect(d.counts('wander-start')).toBe(2)
+    expect(d.closed).toEqual([
+      { id: 1, durationSec: 1 }, // 第一段 wander：离开瞬间结算
+      { id: 2, durationSec: 1 } // away：回来时结算，全程 1s
+    ])
+    m.stop()
+  })
+
   it('非专注状态不触发 away', () => {
     fns = fakeFns('code.exe', 600)
     const d = memDeps({ active: false })

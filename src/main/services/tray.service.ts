@@ -28,7 +28,7 @@ export class TrayService {
   constructor(private actions: TrayActions) {}
 
   private iconFile(): string {
-    const focus = this.lastSnapshot && (this.lastSnapshot.state === 'focusing' || this.lastSnapshot.state === 'paused')
+    const focus = this.isFocusState(this.lastSnapshot?.state)
     const candidates = focus
       ? [join(process.cwd(), 'assets/tray-16.png'), join(__dirname, '../../assets/tray-16.png')]
       : [join(process.cwd(), 'assets/tray-16-bw.png'), join(__dirname, '../../assets/tray-16-bw.png')]
@@ -67,9 +67,20 @@ export class TrayService {
   onSnapshot(s: PomodoroSnapshot): void {
     const stateChanged =
       !this.lastSnapshot || this.lastSnapshot.state !== s.state || this.lastSnapshot.remainSeconds - s.remainSeconds > 60
+    const iconFlipped = this.isFocusState(this.lastSnapshot?.state) !== this.isFocusState(s.state)
     this.lastSnapshot = s
     this.updateTooltip()
+    if (iconFlipped) this.refreshIcon() // 专注/暂停 ↔ 其他状态：彩色 ↔ 黑白图标
     if (stateChanged) this.rebuildMenu()
+  }
+
+  private isFocusState(state?: PomodoroSnapshot['state']): boolean {
+    return state === 'focusing' || state === 'paused'
+  }
+
+  private refreshIcon(): void {
+    if (!this.tray) return
+    this.tray.setImage(nativeImage.createFromPath(this.iconFile()))
   }
 
   private tooltipText(): string {

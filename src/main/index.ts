@@ -173,11 +173,13 @@ async function main(): Promise<void> {
   tray = new TrayService({
     showMain: () => windows.showMain(),
     toggleFloat: (show) => {
-      settings.floatEnabled = show
+      settings = { ...settings, floatEnabled: show }
       settingsRepo.save(getDb(), settings)
+      windows.setSettings(settings)
       tray.setFloatVisible(show)
       if (show) windows.showFloat()
       else windows.hideFloat()
+      windows.broadcast('settings-changed', settings)
     },
     startOrPause: () => toggleStartPause(),
     openQuickAdd: () => windows.quickAdd('task'),
@@ -202,7 +204,7 @@ async function main(): Promise<void> {
     onQuickAdd: () => windows.quickAdd('task'),
     onQuickNote: () => windows.quickAdd('note'),
     onShowMain: () => windows.showMain()
-  })
+  }, log)
   hotkey.registerAll()
 
   /* ---------- IPC ---------- */
