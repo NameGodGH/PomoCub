@@ -453,7 +453,10 @@ export function registerIpc(ctx: IpcContext): void {
       // 艾宾浩斯已移除：旧备份里的 reviews 段直接丢弃（复习表已不存在，不再恢复复习计划）
       if (payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
         // 老版本备份缺新字段时用默认值兜底（settingsRepo.load 也是这个合并策略）
-        settingsRepo.save(db, { ...defaultSettings(), ...(payload.settings as Partial<AppSettings>) })
+        const merged = { ...defaultSettings(), ...(payload.settings as Partial<AppSettings>) }
+        // 废弃键清洗（艾宾浩斯已移除）：旧备份带来的僵尸键不写回库
+        delete (merged as Record<string, unknown>).ebbinghausEnabled
+        settingsRepo.save(db, merged)
       }
       db.exec('COMMIT')
       log.info('backup imported', r.filePaths[0])

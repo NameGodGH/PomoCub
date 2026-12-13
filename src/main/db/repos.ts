@@ -603,6 +603,8 @@ export const settingsRepo = {
     }
     try {
       const saved = JSON.parse(rows[0].value) as Partial<AppSettings>
+      // 已移除功能的废弃键清洗（艾宾浩斯）：不让僵尸键续存进新写入的库和备份
+      delete (saved as Record<string, unknown>).ebbinghausEnabled
       return { ...base, ...saved }
     } catch {
       return base
