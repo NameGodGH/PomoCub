@@ -57,7 +57,7 @@ def main():
     center_text(d, W, 170, "小熊番茄", f_title, INK)
     center_text(d, W, 210, "为高考生打造的专注番茄钟", f_sub, SUB)
     y = 240
-    for c in ["专注计时", "复习计划", "日报周报"]:
+    for c in ["专注计时", "网站拦截", "日报周报"]:
         tw = d.textlength(c, font=f_small)
         x = (W - (tw + 30)) / 2
         d.rounded_rectangle([x, y, x + tw + 30, y + 20], radius=10, fill=(255, 233, 228), outline=(255, 197, 188))
