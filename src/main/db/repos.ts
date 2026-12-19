@@ -384,17 +384,20 @@ export const pomodorosRepo = {
 
   /** 补记 */
   addManual(db: DB, taskId: number | null, subjectId: number | null, minutes: number, startedAt: Date): number {
+    // 渲染层已校验，这里兜底：IPC 直调 NaN/负数/超大分钟数会造出脏数据，无效日期回退当前时间
+    const m = Number.isFinite(minutes) ? Math.max(1, Math.min(600, Math.round(minutes))) : 25
+    const start = startedAt instanceof Date && Number.isFinite(startedAt.getTime()) ? startedAt : new Date()
     return this.insert(db, {
       taskId,
       subjectId,
       mode: 'pomodoro',
       discipline: 'lenient',
       guardMode: 'gentle',
-      dayKey: localDayKey(startedAt),
-      startedAt: startedAt.toISOString(),
-      endedAt: new Date(startedAt.getTime() + minutes * 60000).toISOString(),
-      plannedMinutes: minutes,
-      actualSeconds: minutes * 60,
+      dayKey: localDayKey(start),
+      startedAt: start.toISOString(),
+      endedAt: new Date(start.getTime() + m * 60000).toISOString(),
+      plannedMinutes: m,
+      actualSeconds: m * 60,
       status: 'completed',
       pauseCount: 0,
       abandonReason: null,

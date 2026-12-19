@@ -263,12 +263,19 @@ async function startFor(t: Task): Promise<void> {
 }
 
 async function submitManual(): Promise<void> {
-  const startedAt = new Date(Date.now() - manual.value.hoursAgo * 3600_000 - manual.value.minutes * 60_000)
+  // 输入框清空会得到 NaN、手输可能越界：先校验再入库，避免 Invalid Date 抛错（按钮无响应）或负时长脏数据
+  const minutes = Math.round(Number(manual.value.minutes))
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) {
+    store.say('remind', '补记时长要在 1~240 分钟之间哦')
+    return
+  }
+  const hoursAgo = Math.max(0, Math.min(24, Math.round(Number(manual.value.hoursAgo) || 0)))
+  const startedAt = new Date(Date.now() - hoursAgo * 3600_000 - minutes * 60_000)
   const task = store.allTasks.find((t) => t.id === manual.value.taskId)
-  await api.addManual(manual.value.taskId, task?.subjectId ?? null, manual.value.minutes, startedAt.toISOString())
+  await api.addManual(manual.value.taskId, task?.subjectId ?? null, minutes, startedAt.toISOString())
   showManual.value = false
   await refreshSummary()
-  store.say('cheer', `已补记 ${manual.value.minutes} 分钟专注！`)
+  store.say('cheer', `已补记 ${minutes} 分钟专注！`)
 }
 
 onMounted(refreshSummary)

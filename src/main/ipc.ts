@@ -485,7 +485,7 @@ export function registerIpc(ctx: IpcContext): void {
       subjects: cnt('subjects'),
       pomodoros: cnt('pomodoros'),
       distractions: cnt('distractions'),
-      notes: cnt('notes'),
+      notes: cnt('quick_notes'), // 库中只有 quick_notes 表（速记写入处），'notes' 表不存在会让诊断导出整条链路抛错
       webVisits: cnt('web_visits')
     }
     let tail: string[] = []
@@ -523,7 +523,10 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:update:check', () => ctx.checkUpdate(true))
   ipcMain.handle('pc:update:open-url', (_e, p: { url: string }) => {
     const u = typeof p?.url === 'string' ? p.url : ''
-    if (!u.startsWith('https://github.com/NameGodGH/PomoCub')) return false
+    // 前缀必须封口：PomoCubXxx 相似名仓库不能借道放行（前缀后只允许串尾或 / ? #）
+    const base = 'https://github.com/NameGodGH/PomoCub'
+    const rest = u.startsWith(base) ? u.slice(base.length) : null
+    if (rest === null || !(rest === '' || '/?#'.includes(rest[0]))) return false
     void shell.openExternal(u)
     return true
   })

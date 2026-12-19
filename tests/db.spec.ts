@@ -201,6 +201,18 @@ describe('pomodorosRepo', () => {
     expect(pomodorosRepo.listRange(db, '2026-11-28', '2026-11-29')).toHaveLength(2)
   })
 
+  it('addManual 兜底 clamp：非法分钟数与无效日期不会造出脏数据', () => {
+    const id = pomodorosRepo.addManual(db, null, null, -5, new Date('2026-11-29T08:00:00.000Z'))
+    const rec = pomodorosRepo.byId(db, id)
+    expect(rec?.plannedMinutes).toBe(1)
+    expect(rec?.actualSeconds).toBe(60)
+    const id2 = pomodorosRepo.addManual(db, null, null, Number.NaN, new Date('not-a-date'))
+    const rec2 = pomodorosRepo.byId(db, id2)
+    expect(rec2?.plannedMinutes).toBe(25)
+    expect(Number.isNaN(new Date(rec2!.startedAt).getTime())).toBe(false)
+    expect(Number.isNaN(new Date(rec2!.endedAt!).getTime())).toBe(false)
+  })
+
   it('addManual 写入手动补录（completed + 时长换算）', () => {
     const subject = subjectsRepo.create(db, '数学', '#ff0000', 0)
     const id = pomodorosRepo.addManual(db, null, subject.id, 30, new Date('2026-11-29T08:00:00.000Z'))

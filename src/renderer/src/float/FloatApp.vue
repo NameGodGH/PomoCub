@@ -74,7 +74,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, onPcEvent } from '../api'
 import { clock } from '../../../shared/stats'
-import { daysUntilGaokao, defaultSettings, FLOAT_DRESSES } from '../../../shared/types'
+import { daysUntilGaokao, defaultSettings, FLOAT_DRESSES, localDayKey } from '../../../shared/types'
 import { resolveClickThroughMode } from '../../../shared/float-clickthrough'
 import type { AppSettings, PomodoroSnapshot, Task } from '../../../shared/types'
 
@@ -219,9 +219,17 @@ onMounted(async () => {
   const subjects = await api.listSubjects()
   for (const s of subjects) subjectColors.value[s.id] = s.color
 
+  let floatDayKey = localDayKey()
   onPcEvent((e) => {
-    if (e.type === 'snapshot') snapshot.value = e.data as PomodoroSnapshot
-    else if (e.type === 'tasks-changed') void api.listToday().then((l) => (todayTasks.value = l))
+    if (e.type === 'snapshot') {
+      snapshot.value = e.data as PomodoroSnapshot
+      // 跨午夜：任务列表按天过滤，日期变了重查一次，避免昨天的完成项残留（snapshot 每秒都到，检测零成本）
+      const k = localDayKey()
+      if (k !== floatDayKey) {
+        floatDayKey = k
+        void api.listToday().then((l) => (todayTasks.value = l))
+      }
+    } else if (e.type === 'tasks-changed') void api.listToday().then((l) => (todayTasks.value = l))
     else if (e.type === 'settings-changed') settings.value = e.data as AppSettings
   })
 })
