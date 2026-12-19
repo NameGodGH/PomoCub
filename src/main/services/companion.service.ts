@@ -1,5 +1,5 @@
 /**
- * 小熊番茄 —— 浏览器伴生服务（一期：只统计，不拦截）
+ * 小熊番茄 —— 浏览器伴生服务（统计浏览时长 + 专注期按名单拦截）
  *
  * 职责：
  * 1. 把内嵌的扩展文件（companion-files.ts）写盘到 userData 下两个目录
@@ -7,7 +7,7 @@
  * 3. 注册/注销 Chrome 与 Edge 的 Native Messaging 主机（HKCU，不需要管理员）
  * 4. 暴露 status 给设置页
  *
- * 立场：只统计域名时长，存本地 SQLite；不联网、不拦截、无痕不计。
+ * 立场：只统计域名时长，存本地 SQLite；不联网、无痕不计。拦截规则由专注状态联动经 /rules 下发。
  */
 import { execFile } from 'node:child_process'
 import { promises as fsp } from 'node:fs'

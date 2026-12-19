@@ -11,7 +11,8 @@ import {
   BUILTIN_WHITELIST,
   NEUTRAL_PROCESSES,
   SUBJECT_WHITELIST_MAP,
-  nextGaokaoDate
+  nextGaokaoDate,
+  normalizeSettings,
 } from '../../shared/types'
 import type {
   AppSettings,
@@ -370,15 +371,18 @@ export const pomodorosRepo = {
   },
 
   /** 个人纪录 */
-  records(db: DB): { longestFocusSec: number; maxPomodorosInDay: number; bestSubject?: string } {
+  records(db: DB): { longestFocusSec: number; maxPomodorosInDay: number; totalPomodoros: number; bestSubject?: string } {
     const longest = get<{ s: number }>(db, "SELECT MAX(actual_seconds) s FROM pomodoros WHERE status='completed'")
     const maxDay = get<{ c: number }>(
       db,
       "SELECT COUNT(*) c FROM pomodoros WHERE status='completed' GROUP BY day_key ORDER BY c DESC LIMIT 1"
     )
+    // Bear 页「累计 N 个番茄」口径：只数完成的标准番茄（stopwatch/放弃不计）
+    const total = get<{ c: number }>(db, "SELECT COUNT(*) c FROM pomodoros WHERE status='completed' AND mode='pomodoro'")
     return {
       longestFocusSec: Number(longest?.s ?? 0),
-      maxPomodorosInDay: Number(maxDay?.c ?? 0)
+      maxPomodorosInDay: Number(maxDay?.c ?? 0),
+      totalPomodoros: Number(total?.c ?? 0)
     }
   },
 
@@ -608,13 +612,14 @@ export const settingsRepo = {
       const saved = JSON.parse(rows[0].value) as Partial<AppSettings>
       // 已移除功能的废弃键清洗（艾宾浩斯）：不让僵尸键续存进新写入的库和备份
       delete (saved as Record<string, unknown>).ebbinghausEnabled
-      return { ...base, ...saved }
+      // 计时四字段钳制：旧库脏值（''/NaN/越界）在读取时自愈
+      return normalizeSettings({ ...base, ...saved })
     } catch {
       return base
     }
   },
   save(db: DB, settings: AppSettings): void {
-    run(db, "INSERT INTO settings (key, value) VALUES ('app', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(settings))
+    run(db, "INSERT INTO settings (key, value) VALUES ('app', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(normalizeSettings(settings)))
   }
 }
 

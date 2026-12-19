@@ -6,7 +6,7 @@
         <h2>{{ greeting }}</h2>
         <p class="bear-say">{{ bearSay }}</p>
         <div class="badges">
-          <span class="tag">🍅 累计 {{ personal.totalPomodoros }} 个番茄</span>
+          <span class="tag">🍅 累计 {{ totalPomodoros }} 个番茄</span>
           <span class="tag">🔥 连续 {{ streak }} 天</span>
           <span class="tag">🛡️ 今日拦截 {{ intercepted }} 次诱惑</span>
         </div>
@@ -33,9 +33,9 @@
       <div class="card milestone">
         <h3>🏅 成长里程碑</h3>
         <div class="ms" v-for="m in milestones" :key="m.label">
-          <span>{{ personal.totalPomodoros >= m.n ? '✅' : '⬜' }}</span>
+          <span>{{ totalPomodoros >= m.n ? '✅' : '⬜' }}</span>
           <b>{{ m.label }}</b>
-          <div class="ms-bar"><i :style="{ width: Math.min(100, (personal.totalPomodoros / m.n) * 100) + '%' }"></i></div>
+          <div class="ms-bar"><i :style="{ width: Math.min(100, (totalPomodoros / m.n) * 100) + '%' }"></i></div>
         </div>
       </div>
     </div>
@@ -52,7 +52,7 @@ const store = useAppStore()
 const dream = ref('')
 const intercepted = ref(0)
 const streak = ref(1)
-const personal = ref({ totalPomodoros: 0 })
+const totalPomodoros = ref(0)
 
 const milestones = [
   { n: 10, label: '初来乍到 · 完成 10 个番茄' },
@@ -88,8 +88,9 @@ async function saveWish(): Promise<void> {
 onMounted(async () => {
   const [today, personalRec] = await Promise.all([api.statsToday(), api.statsPersonal()])
   intercepted.value = today.intercepted
-  personal.value.totalPomodoros = today.summary.focusCount
-  void personalRec
+  // 回归修复:此前错把「今日完成数」当「累计总数」赋值(personalRec 被丢弃),
+  // 里程碑每天清零。statsPersonal 现在聚合返回全历史 totalPomodoros。
+  totalPomodoros.value = personalRec.totalPomodoros
   // 连续天数：近 7 日趋势中从今天往前数连续 count>0
   const tr = await api.statsTrend(14)
   let s = 0

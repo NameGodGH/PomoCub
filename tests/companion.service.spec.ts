@@ -77,6 +77,30 @@ describe('CompanionService 桥接', () => {
     expect(pongBody.ok).toBe(true)
   })
 
+  it('/rules 返回载荷形状且落盘 host.js 含 rules 转发分支（回归：unknown-kind 让拦截全死）', async () => {
+    await svc.start()
+    const st = svc.status()
+    const base = 'http://127.0.0.1:' + st.port
+    const token = readBridge(st.bridgeDir).token
+    // 未启用拦截：enabled=false + rules=[]
+    const r1 = await fetch(base + '/rules', { headers: { 'x-pomocub-token': token } })
+    expect(r1.status).toBe(200)
+    const b1 = (await r1.json()) as { enabled: unknown; rules: unknown }
+    expect(typeof b1.enabled).toBe('boolean')
+    expect(Array.isArray(b1.rules)).toBe(true)
+    // host.js 必须认识 kind:'rules' 并转发 GET /rules——缺这个分支时扩展的
+    // refreshRules 永远收到 unknown-kind，updateDynamicRules 从不执行（拦截自上线即死）
+    const hostJs = readFileSync(join(st.bridgeDir, 'host.js'), 'utf8')
+    expect(hostJs).toContain("msg.kind === 'rules'")
+    expect(hostJs).toContain("call('GET', '/rules')")
+    // 开关开 + 专注中 + 名单非空 → 下发带 id/urlFilter 的 DNR 规则
+    svc.setBlockContext({ enabled: true, focusActive: true, domains: ['bilibili.com'] })
+    const r2 = await fetch(base + '/rules', { headers: { 'x-pomocub-token': token } })
+    const b2 = (await r2.json()) as { enabled: boolean; rules: { id: number; condition: { urlFilter: string } }[] }
+    expect(b2.enabled).toBe(true)
+    expect(b2.rules[0]).toMatchObject({ id: 1, condition: { urlFilter: '||bilibili.com' } })
+  })
+
   it('重启后 token 复用（升级重装不失效已装扩展的桥）', async () => {
     await svc.start()
     const t1 = readBridge(svc.status().bridgeDir).token

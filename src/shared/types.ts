@@ -401,6 +401,25 @@ export function defaultSettings(): AppSettings {
   }
 }
 
+/**
+ * 计时四字段归一化：输入框清空会落 ''（v-model.number）、误触可出界，
+ * 不钳制的话引擎会算出 0/NaN 时长（plannedMinutes*60_000、cycles 取模全炸）。
+ * load/save 双侧都过一遍：旧库里已写入的脏值在下次读取时自愈。
+ */
+export function normalizeSettings(s: AppSettings): AppSettings {
+  const clamp = (v: unknown, min: number, max: number, def: number): number => {
+    const n = typeof v === 'number' ? Math.round(v) : Number.NaN
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+  }
+  return {
+    ...s,
+    focusMinutes: clamp(s.focusMinutes, 5, 180, 25),
+    shortBreakMinutes: clamp(s.shortBreakMinutes, 1, 30, 5),
+    longBreakMinutes: clamp(s.longBreakMinutes, 10, 60, 20),
+    cyclesBeforeLongBreak: clamp(s.cyclesBeforeLongBreak, 2, 8, 4)
+  }
+}
+
 /* ============ 工具 ============ */
 
 /** 本地日期键 YYYY-MM-DD */

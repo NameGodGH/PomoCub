@@ -29,9 +29,9 @@ export interface DiagnosticsInput {
   logTailLines: string[]
 }
 
-/** 脱敏设置：去掉 dreamSchool / extraExamName / extraExamDate / gaokaoDate */
+/** 脱敏设置：去掉 dreamSchool / extraExamName / extraExamDate / gaokaoDate / disciplinePasswordHash（哈希也不出报告，防弱口令离线爆破） */
 export function sanitizeSettings(s: AppSettings): Record<string, unknown> {
-  const { dreamSchool: _ds, extraExamName: _en, extraExamDate: _ed, gaokaoDate: _gd, ...rest } = s
+  const { dreamSchool: _ds, extraExamName: _en, extraExamDate: _ed, gaokaoDate: _gd, disciplinePasswordHash: _pw, ...rest } = s
   return rest
 }
 

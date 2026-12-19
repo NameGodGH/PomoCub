@@ -7,7 +7,7 @@ import { defaultSettings } from '../src/shared/types'
 import type { DiagnosticsInput } from '../src/main/services/diagnostics.service'
 
 function input(over: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
-  const settings = { ...defaultSettings(), dreamSchool: '清华大学', extraExamName: '某某附中三模', extraExamDate: '2027-05-20', gaokaoDate: '2027-06-07' }
+  const settings = { ...defaultSettings(), dreamSchool: '清华大学', extraExamName: '某某附中三模', extraExamDate: '2027-05-20', gaokaoDate: '2027-06-07', disciplinePasswordHash: 'a'.repeat(64) }
   return {
     now: '2026-11-29T04:00:00.000Z',
     appVersion: '0.2.0',
@@ -30,6 +30,7 @@ describe('sanitizeSettings', () => {
     expect(s.extraExamName).toBeUndefined()
     expect(s.extraExamDate).toBeUndefined()
     expect(s.gaokaoDate).toBeUndefined()
+    expect(s.disciplinePasswordHash).toBeUndefined() // 密码哈希也不出报告（防弱口令离线爆破）
     expect(s.focusMinutes).toBe(25)
     expect(Array.isArray(s.whitelist)).toBe(true)
   })
@@ -52,5 +53,6 @@ describe('buildDiagnosticsReport', () => {
     expect(r).not.toContain('某某附中三模')
     expect(r).not.toContain('2027-05-20')
     expect(r).not.toContain('2027-06-07')
+    expect(r).not.toContain('a'.repeat(64)) // 哈希泄露回归
   })
 })

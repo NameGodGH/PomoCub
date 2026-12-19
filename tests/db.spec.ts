@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Database as SqliteDatabase } from 'node-sqlite3-wasm'
-import { openDatabase, closeDatabase, run } from '../src/main/db'
+import { openDatabase, closeDatabase, run, get } from '../src/main/db'
 import type { DB } from '../src/main/db'
 import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, statsRepo } from '../src/main/db/repos'
 import { defaultSettings, localDayKey } from '../src/shared/types'
@@ -213,6 +213,14 @@ describe('pomodorosRepo', () => {
     expect(Number.isNaN(new Date(rec2!.endedAt!).getTime())).toBe(false)
   })
 
+  it('records 聚合：totalPomodoros 只数 completed 的 pomodoro 模式（Bear 页累计口径）', () => {
+    pomodorosRepo.insert(db, pomoRecord({ status: 'completed', endedAt: '2026-11-29T10:25:00.000Z', actualSeconds: 1500 }))
+    pomodorosRepo.insert(db, pomoRecord({ mode: 'stopwatch', status: 'completed', endedAt: '2026-11-29T11:05:00.000Z', actualSeconds: 300 }))
+    pomodorosRepo.insert(db, pomoRecord({ status: 'abandoned', abandonReason: 'manual' }))
+    pomodorosRepo.insert(db, pomoRecord()) // running 不计
+    expect(pomodorosRepo.records(db)).toMatchObject({ totalPomodoros: 1 })
+  })
+
   it('addManual 写入手动补录（completed + 时长换算）', () => {
     const subject = subjectsRepo.create(db, '数学', '#ff0000', 0)
     const id = pomodorosRepo.addManual(db, null, subject.id, 30, new Date('2026-11-29T08:00:00.000Z'))
@@ -259,6 +267,25 @@ describe('settingsRepo', () => {
     expect(s).toEqual(defaultSettings())
     // 第二次 load 走已存分支，仍一致
     expect(settingsRepo.load(db)).toEqual(s)
+  })
+
+  it('计时四字段钳制：清空串/NaN/越界在 save+load 两侧都归一（回归：引擎可 0/NaN 时长）', () => {
+    settingsRepo.save(db, {
+      ...defaultSettings(),
+      focusMinutes: '' as unknown as number, // v-model.number 清空的真实落库形态
+      shortBreakMinutes: 0,
+      longBreakMinutes: 999,
+      cyclesBeforeLongBreak: Number.NaN
+    })
+    const s = settingsRepo.load(db)
+    expect(s.focusMinutes).toBe(25)
+    expect(s.shortBreakMinutes).toBe(1)
+    expect(s.longBreakMinutes).toBe(60)
+    expect(s.cyclesBeforeLongBreak).toBe(4)
+    // 落库 JSON 本身已钳制（备份导出不会再带脏值）
+    const raw = JSON.parse(get<{ value: string }>(db, "SELECT value FROM settings WHERE key = 'app'")!.value) as { focusMinutes: number; shortBreakMinutes: number }
+    expect(raw.focusMinutes).toBe(25)
+    expect(raw.shortBreakMinutes).toBe(1)
   })
 
   it('save 后 load 合并回读（新字段兜底默认值）', () => {

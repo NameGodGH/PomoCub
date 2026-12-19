@@ -90,7 +90,7 @@ export const api = {
       trend: Array<{ dayKey: string; seconds: number; count: number; abandoned: number }>
     }>('pc:stats:trend', days),
   statsPersonal: () =>
-    window.pc.invoke<{ longestFocusSec: number; maxPomodorosInDay: number }>('pc:stats:personal'),
+    window.pc.invoke<{ longestFocusSec: number; maxPomodorosInDay: number; totalPomodoros: number }>('pc:stats:personal'),
   statsHeatmap: () => window.pc.invoke<HeatmapStats>('pc:stats:heatmap'),
   statsCalendar: () =>
     window.pc.invoke<{
