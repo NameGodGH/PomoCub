@@ -115,7 +115,7 @@ export const useAppStore = defineStore('app', {
             const s = e.data as PomodoroSnapshot
             const prevState = this.lastSnapshotState
             this.snapshot = s
-            if (prevState !== 'focusing' && s.state === 'focusing') this.playChime('start')
+            if (prevState !== 'focusing' && prevState !== 'paused' && s.state === 'focusing') this.playChime('start')
             if (prevState !== 'break' && prevState !== 'long-break' && (s.state === 'break' || s.state === 'long-break')) {
               this.playChime('done')
             }

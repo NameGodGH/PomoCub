@@ -116,7 +116,8 @@ async function main(): Promise<void> {
     getSettings: () => settings,
     shouldMonitor: () => {
       const st = engine.currentState
-      if (st === 'focusing' || st === 'paused') return { active: settings.monitorEnabled, guardMode: engine.currentGuardMode ?? settings.guardMode }
+      if (st === 'focusing') return { active: settings.monitorEnabled, guardMode: engine.currentGuardMode ?? settings.guardMode }
+      // paused：用户主动暂停＝主动歇一下，不监测分心、不弹提醒（分心统计只属于专注中的时间）
       if (st === 'break' || st === 'long-break') {
         // 强拦截休息期可选保持拦截
         if (settings.breakGuardCover && settings.guardMode === 'strict') {

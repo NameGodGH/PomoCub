@@ -273,16 +273,19 @@ describe('stateRepo（崩溃恢复）', () => {
 })
 
 describe('webVisitsRepo', () => {
-  it('批量插入 / 按天查询 / 计数回环', () => {
+  it('批量插入 / 按天查询 / 计数回环（相对日期，避开 8 天滚动清理窗口）', () => {
+    // 硬编码日期会随时间流逝掉进 insertBatch 的 8 天滚动清理而被删，必须用相对当天/昨天的动态 dayKey
+    const today = localDayKey()
+    const yesterday = localDayKey(new Date(Date.now() - 24 * 60 * 60 * 1000))
     const n = webVisitsRepo.insertBatch(db, [
-      { domain: 'bilibili.com', startedAt: '2026-12-06T02:00:00.000Z', durationSec: 600, dayKey: '2026-12-06' },
-      { domain: 'zhihu.com', startedAt: '2026-12-06T03:00:00.000Z', durationSec: 300, dayKey: '2026-12-06' },
-      { domain: 'bilibili.com', startedAt: '2026-12-05T09:00:00.000Z', durationSec: 120, dayKey: '2026-12-05' }
+      { domain: 'bilibili.com', startedAt: today + 'T02:00:00.000Z', durationSec: 600, dayKey: today },
+      { domain: 'zhihu.com', startedAt: today + 'T03:00:00.000Z', durationSec: 300, dayKey: today },
+      { domain: 'bilibili.com', startedAt: yesterday + 'T09:00:00.000Z', durationSec: 120, dayKey: yesterday }
     ])
     expect(n).toBe(3)
-    const day = webVisitsRepo.byDay(db, '2026-12-06')
+    const day = webVisitsRepo.byDay(db, today)
     expect(day.length).toBe(2)
-    expect(day[0]).toMatchObject({ domain: 'bilibili.com', durationSec: 600, dayKey: '2026-12-06' })
+    expect(day[0]).toMatchObject({ domain: 'bilibili.com', durationSec: 600, dayKey: today })
     expect(webVisitsRepo.countAll(db)).toBe(3)
   })
 

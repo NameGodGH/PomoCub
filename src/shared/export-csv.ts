@@ -3,13 +3,15 @@
  *
  * Excel 中文兼容：调用方写入文件时前置 BOM（\uFEFF）。
  * 转义规则：含逗号/引号/换行的字段用双引号包裹，内部引号翻倍。
+ * 公式注入防护：= + - @ 开头的文本前置单引号，防止在 Excel 中被当公式执行（纯数字除外）。
  */
 import type { DistractionRecord, PomodoroRecord, Subject, Task } from './types'
 
 export function csvEscape(value: unknown): string {
   const s = value === null || value === undefined ? '' : String(value)
-  if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"'
-  return s
+  const guarded = /^[=+@-]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s
+  if (/[",\r\n]/.test(guarded)) return '"' + guarded.replace(/"/g, '""') + '"'
+  return guarded
 }
 
 /** 行 → CSV 行文本 */

@@ -95,7 +95,9 @@ export class TrayService {
       return `小熊番茄 · ${state} ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
     if (s && (s.state === 'break' || s.state === 'long-break')) {
-      return `小熊番茄 · 休息中 ${s.remainSeconds}s${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
+      const mm = String(Math.floor(s.remainSeconds / 60)).padStart(2, '0')
+      const ss = String(s.remainSeconds % 60).padStart(2, '0')
+      return `小熊番茄 · 休息中 ${mm}:${ss}${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
     }
     return `小熊番茄 · 准备好了吗${days !== null ? ` · 距高考 ${days} 天` : ''}${goal}`
   }

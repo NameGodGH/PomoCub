@@ -21,6 +21,14 @@ describe('csvEscape', () => {
   it('含换行加引号', () => {
     expect(csvEscape('l1\nl2')).toBe('"l1\nl2"')
   })
+  it('公式注入防护：= + - @ 开头文本前置单引号，纯数字不转', () => {
+    expect(csvEscape('=1+1')).toBe("'=1+1")
+    expect(csvEscape('+2-3')).toBe("'+2-3")
+    expect(csvEscape('@SUM(A1)')).toBe("'@SUM(A1)")
+    expect(csvEscape('-挂机刷视频')).toBe("'-挂机刷视频")
+    expect(csvEscape('-5')).toBe('-5')
+    expect(csvEscape('25')).toBe('25')
+  })
 })
 
 describe('toCsv', () => {
