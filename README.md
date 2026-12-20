@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.2.7-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.2.9-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊番茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -45,8 +45,11 @@
 | 🌐 **网站使用统计**（v0.2.6） | 配合 Chrome/Edge 伴生扩展，自动记录今天在各个网站花了多少时间，日报一目了然 |
 | 🎨 **主题装扮**（v0.2.6） | 5 套配色主题（奶油/樱花/薄荷/海洋/墨色）+ 悬浮窗小熊装扮徽章 |
 | 🚫 **网站拦截**（v0.2.7） | 专注中自动拦截名单内网站（去 bilibili.com 之类的域名即可，含全部子域），跳转到小熊提醒页；休息放行、结束专注自动恢复。需 Chrome/Edge 伴生扩展，温和模式即生效 |
+| 📈 **高效时段热力图 + 走神来源 Top5**（v0.2.9） | 统计页新增：一眼看清一天中哪个时段最专注、哪些来源最容易让你分心 |
 
 ## 📥 下载与运行
+
+**最新版 v0.2.9 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.2.9/PomoCub-0.2.9-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.2.9/PomoCub-0.2.9-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.2.9)）
 
 **方式一：安装版（推荐）**
 
@@ -81,7 +84,7 @@ npm run dev      # 开发模式（热重载）
 
 ```bash
 npm run dev        # 开发（HMR）
-npm test           # 单元测试（vitest，221 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
+npm test           # 单元测试（vitest，244 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
 npm run dist       # 打包双轨 exe（dist/小熊番茄安装版-x.y.z.exe + 小熊番茄便携版-x.y.z.exe）
@@ -99,6 +102,7 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 - [x] V1.x（v0.2.5 已交付）：科目周目标 🎯、数据备份/恢复 📦、估时校准 ⏱️、专注分享卡 🖼️、休眠提醒限流 😴
 - [x] V1.x（v0.2.6 已交付）：网站使用统计 🌐、主题装扮 🎨（5 套配色 + 小熊徽章）
 - [x] V1.x（v0.2.7 已交付）：网站拦截二期 🚫（专注时温和拦截名单网站）
+- [x] V1.x（v0.2.9 已交付）：高效时段热力图 📈 + 走神来源 Top5、安装器焕新；下线艾宾浩斯复习（回归专注本职），三轮审计精修
 - [ ] V2.x：桌面宠物、更多陪伴玩法
 - 完整规划见 [小熊番茄功能设计-V1.0.md](./小熊番茄功能设计-V1.0.md)
 
@@ -135,8 +139,9 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🎯 **New in v0.2.5** — per-subject weekly goals, full JSON backup & restore, task-estimate calibration, shareable focus achievement card, sleep-resume reminder throttling.
 - 🌐🎨 **New in v0.2.6** — per-website usage stats (via companion extension), 5 color themes + bear badge dress-up for the floating widget.
 - 🚫 **New in v0.2.7** — website blocking during focus sessions (gentle mode, companion extension, redirects listed domains to a friendly bear page).
+- 📈 **New in v0.2.9** — focus-time heatmap + top-5 distraction sources, refreshed installer wizard; Ebbinghaus review removed (back to core focus).
 
-**Download** — grab `PomoCub-0.2.7-Setup.exe` (installer, recommended) or `PomoCub-0.2.7-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.2.9-Setup.exe` (installer, recommended) or `PomoCub-0.2.9-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
