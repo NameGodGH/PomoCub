@@ -4,7 +4,7 @@
  * 装配顺序：单实例锁 → 日志 → 数据库 → 设置 → 窗口管理 → 状态机 →
  *           窗口监测 → 托盘 → 快捷键 → IPC → 启动窗口 → 恢复状态
  */
-import { app, BrowserWindow } from 'electron'
+import { app } from 'electron'
 import { openDatabase, closeDatabase, localDayKey } from './db'
 import { distractionsRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
 import { createSqliteStore } from './store.sqlite'
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
   })
   windows.setFloatMovedHandler((x, y) => {
     settings.floatPosition = { x, y }
-    settingsRepo.save(getDb(), settings)
+    scheduleFloatSave()
   })
 
   /* ---------- 番茄状态机 ---------- */
@@ -322,9 +322,7 @@ async function main(): Promise<void> {
   log.info('小熊番茄已就绪')
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().filter((w) => !w.isVisible()).length >= 0) {
-      windows.showMain()
-    }
+    windows.showMain()
   })
 }
 
@@ -369,6 +367,7 @@ let isQuitting = false // app.quit() 会再次触发 before-quit，防重入死�
 function quitApp(): void {
   if (isQuitting) return
   isQuitting = true
+  flushFloatSave() // 防抖窗口期内的最后一次拖动位置，退出前如实落库
   if (tickTimer) clearInterval(tickTimer)
   monitor?.stop()
   hotkey?.unregisterAll()
@@ -388,3 +387,19 @@ app.on('before-quit', (e) => {
 app.on('window-all-closed', () => {
   // 托盘常驻，不退出
 })
+
+/* ---------- 浮窗位置落库防抖：moved 每帧都触发，直接写库太密 ---------- */
+let floatSaveTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleFloatSave(): void {
+  if (floatSaveTimer) clearTimeout(floatSaveTimer)
+  floatSaveTimer = setTimeout(() => {
+    floatSaveTimer = null
+    settingsRepo.save(getDb(), settings)
+  }, 400)
+}
+function flushFloatSave(): void {
+  if (!floatSaveTimer) return
+  clearTimeout(floatSaveTimer)
+  floatSaveTimer = null
+  settingsRepo.save(getDb(), settings)
+}

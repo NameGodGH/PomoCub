@@ -6,6 +6,7 @@ import { BrowserWindow, Menu, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { AppSettings } from '../shared/types'
+import { floatRestorePosition } from './float-position'
 
 export type BroadcastEvent =
   | { type: 'snapshot'; data: unknown }
@@ -133,12 +134,19 @@ export class WindowManager {
       }
     })
     win.setAlwaysOnTop(true, 'screen-saver')
-    if (s?.floatPosition) {
-      win.setPosition(s.floatPosition.x, s.floatPosition.y, false)
-    } else {
-      const display = screen.getPrimaryDisplay()
-      win.setPosition(display.workArea.x + display.workArea.width - 268, display.workArea.y + 16, false)
+    // 恢复保存位置前做显示器钳制：位置落在任何屏幕之外（拔副屏/改分辨率）则回默认角落
+    const primary = screen.getPrimaryDisplay()
+    const fallback = {
+      x: primary.workArea.x + primary.workArea.width - 268,
+      y: primary.workArea.y + 16
     }
+    const pos = floatRestorePosition(
+      s?.floatPosition,
+      screen.getAllDisplays().map((d) => d.bounds),
+      { width: 252, height: 188 },
+      fallback
+    )
+    win.setPosition(pos.x, pos.y, false)
     // 初始按设置应用点击穿透（此前只在改设置时应用，启动时不生效）
     if (s?.floatClickThrough) win.setIgnoreMouseEvents(true, { forward: true })
     win.on('ready-to-show', () => {
