@@ -140,7 +140,6 @@ export function registerIpc(ctx: IpcContext): void {
     return tasksRepo.byId(db, p.id)
   })
   ipcMain.handle('pc:tasks:complete', (_e, id: number) => {
-    const prev = tasksRepo.byId(db, id)
     const t = tasksRepo.complete(db, id)
     windows.broadcast('tasks-changed')
     return t
@@ -247,16 +246,20 @@ export function registerIpc(ctx: IpcContext): void {
 
   /* ---------- 名单管理 ---------- */
   ipcMain.handle('pc:list:edit', (_e, p: { list: 'blacklist' | 'whitelist' | 'neutral'; add?: string; remove?: string }) => {
-    const s = ctx.getSettings()
-    const cur = [...s[p.list]]
-    const norm = (v: string) => v.trim().toLowerCase()
-    if (p.add) {
-      const v = norm(p.add)
-      if (v && !cur.includes(v)) cur.push(v)
+    const LISTS = ['blacklist', 'whitelist', 'neutral'] as const
+    type ListName = (typeof LISTS)[number]
+    if (!p || typeof p.list !== 'string' || !LISTS.includes(p.list as ListName)) {
+      return ctx.getSettings() // 名单名非法：直接原样返回，绝不让垃圾键写进设置
     }
-    if (p.remove) {
-      const v = norm(p.remove)
-      const i = cur.indexOf(v)
+    const list = p.list as ListName
+    const norm = (v: unknown): string => (typeof v === 'string' ? v.trim().toLowerCase() : '')
+    // 全名单归一化：旧库混合大小写条目去重自愈，上限 500 防御异常载荷
+    const cur = [...new Set(ctx.getSettings()[list].map(norm).filter(Boolean))].slice(0, 500)
+    const add = norm(p.add)
+    if (add && !cur.includes(add)) cur.push(add)
+    const rm = norm(p.remove)
+    if (rm) {
+      const i = cur.indexOf(rm)
       if (i >= 0) cur.splice(i, 1)
     }
     const next = ctx.saveSettings({ [p.list]: cur } as Partial<AppSettings>)
@@ -532,7 +535,10 @@ export function registerIpc(ctx: IpcContext): void {
   })
   /* ---------- 悬浮窗 ---------- */
   ipcMain.handle('pc:float:position', (_e, pos: { x: number; y: number }) => {
-    ctx.saveSettings({ floatPosition: pos })
+    // 非法载荷直接丢弃：NaN/字符串坐标会把悬浮窗恢复位置弄坏（恢复侧另有屏幕钳制兜底）
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+      ctx.saveSettings({ floatPosition: { x: Math.round(pos.x), y: Math.round(pos.y) } })
+    }
   })
   ipcMain.handle('pc:float:toggle', (_e, show: boolean) => {
     if (show) windows.showFloat()

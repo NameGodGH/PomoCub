@@ -405,8 +405,12 @@ const reportText = computed(() =>
 )
 
 async function copyReport(): Promise<void> {
-  await navigator.clipboard.writeText(reportText.value)
-  store.say('cheer', '报告已复制，去写日记吧 📖')
+  try {
+    await navigator.clipboard.writeText(reportText.value)
+    store.say('cheer', '报告已复制，去写日记吧 📖')
+  } catch {
+    store.say('info', '复制没成功：窗口可能刚失焦，再点一次试试')
+  }
 }
 
 // ---------- 打卡日历 / 成就墙 / 导出 ----------

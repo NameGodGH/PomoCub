@@ -269,12 +269,7 @@ export class PomodoroEngine {
         abandonReason: reason || '主动放弃'
       })
     }
-    const rec = s.recordId
     this.toIdle()
-    if (rec) {
-      const r = this.store.findRunningRecord() // 已非 running，跳过
-      void r
-    }
     this.emit()
   }
 

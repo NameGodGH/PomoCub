@@ -4,7 +4,7 @@
  * 装配顺序：单实例锁 → 日志 → 数据库 → 设置 → 窗口管理 → 状态机 →
  *           窗口监测 → 托盘 → 快捷键 → IPC → 启动窗口 → 恢复状态
  */
-import { app } from 'electron'
+import { app, dialog } from 'electron'
 import { openDatabase, closeDatabase, localDayKey } from './db'
 import { distractionsRepo, settingsRepo, subjectsRepo, tasksRepo } from './db/repos'
 import { createSqliteStore } from './store.sqlite'
@@ -57,6 +57,17 @@ if (!gotLock) {
 }
 
 async function main(): Promise<void> {
+  // 启动链路任何一步失败（数据库损坏/FFI 加载失败等）都要可见：日志 + 弹窗，而不是静默白屏
+  try {
+    await mainInner()
+  } catch (err) {
+    log.error('启动失败', err)
+    dialog.showErrorBox('小熊番茄启动失败', String(err))
+    app.quit()
+  }
+}
+
+async function mainInner(): Promise<void> {
   initLogger(app.getPath('userData'))
   const db = openDatabase(app.getPath('userData'))
   ;(globalThis as Record<string, unknown>).__pomocubDb = db

@@ -231,6 +231,7 @@ async function startExam(): Promise<void> {
     mode: 'pomodoro',
     plannedMinutes: examMinutes.value,
     guardMode: 'strict',
+    discipline: 'strict',
     taskId: examTaskId.value > 0 ? examTaskId.value : null
   })
 }

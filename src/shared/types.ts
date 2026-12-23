@@ -2,6 +2,7 @@
  * 小熊番茄 PomoCub —— 主进程与渲染层共享的类型与常量
  */
 import { DEFAULT_REST_REMINDER, type RestReminderConfig } from './rest-reminder'
+import { cleanBlocklist } from './web-block'
 
 /* ============ 枚举类型 ============ */
 
@@ -402,8 +403,9 @@ export function defaultSettings(): AppSettings {
 }
 
 /**
- * 计时四字段归一化：输入框清空会落 ''（v-model.number）、误触可出界，
- * 不钳制的话引擎会算出 0/NaN 时长（plannedMinutes*60_000、cycles 取模全炸）。
+ * 设置全量归一化：输入框清空会落 ''（v-model.number）、误触可出界，
+ * 备份导入可能带来结构残缺/类型错乱的旧数据。不兜底的话引擎会算出 0/NaN
+ * 时长（plannedMinutes*60_000、cycles 取模全炸），名单会混进非字符串条目。
  * load/save 双侧都过一遍：旧库里已写入的脏值在下次读取时自愈。
  */
 export function normalizeSettings(s: AppSettings): AppSettings {
@@ -411,12 +413,119 @@ export function normalizeSettings(s: AppSettings): AppSettings {
     const n = typeof v === 'number' ? Math.round(v) : Number.NaN
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
   }
+  const clampF = (v: unknown, min: number, max: number, def: number): number => {
+    const n = typeof v === 'number' ? v : Number.NaN
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+  }
+  const bool = (v: unknown, def: boolean): boolean => (typeof v === 'boolean' ? v : def)
+  const str = (v: unknown, def: string): string => (typeof v === 'string' ? v : def)
+  const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T =>
+    (allowed as readonly string[]).includes(v as string) ? (v as T) : def
+  /** 进程名单清洗：字符串过滤 + 小写 + 去重 + 上限（防御异常载荷/旧库混合大小写） */
+  const cleanList = (v: unknown, cap: number): string[] => {
+    if (!Array.isArray(v)) return []
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const item of v) {
+      const n = typeof item === 'string' ? item.trim().toLowerCase() : ''
+      if (!n || seen.has(n)) continue
+      seen.add(n)
+      out.push(n)
+      if (out.length >= cap) break
+    }
+    return out
+  }
+  const finitePos = (v: unknown): { x: number; y: number } | null => {
+    const p = v as { x?: unknown; y?: unknown } | null | undefined
+    if (!p || typeof p !== 'object') return null
+    const x = typeof p.x === 'number' ? p.x : Number.NaN
+    const y = typeof p.y === 'number' ? p.y : Number.NaN
+    return Number.isFinite(x) && Number.isFinite(y) ? { x: Math.round(x), y: Math.round(y) } : null
+  }
+  const mapOfLists = (v: unknown): Record<string, string[]> => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+    const out: Record<string, string[]> = {}
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof k !== 'string' || !k) continue
+      const arr = cleanList(val, 100)
+      if (arr.length > 0) out[k] = arr
+    }
+    return out
+  }
+  const mapOfNums = (v: unknown, max: number): Record<string, number> => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+    const out: Record<string, number> = {}
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      const n = typeof val === 'number' ? Math.round(val) : Number.NaN
+      if (typeof k === 'string' && k && Number.isFinite(n) && n > 0) out[k] = Math.min(max, n)
+    }
+    return out
+  }
+  const sleep = (v: unknown): SleepGuardConfig => {
+    const g = (typeof v === 'object' && v !== null ? v : {}) as Partial<SleepGuardConfig>
+    const hhmm = (x: unknown, def: string): string =>
+      typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : def
+    return {
+      enabled: bool(g.enabled, DEFAULT_SLEEP_GUARD.enabled),
+      start: hhmm(g.start, DEFAULT_SLEEP_GUARD.start),
+      end: hhmm(g.end, DEFAULT_SLEEP_GUARD.end)
+    }
+  }
+  const rest = (v: unknown): RestReminderConfig => {
+    const r = (typeof v === 'object' && v !== null ? v : {}) as Partial<RestReminderConfig>
+    return {
+      enabled: bool(r.enabled, DEFAULT_REST_REMINDER.enabled),
+      eyeEnabled: bool(r.eyeEnabled, DEFAULT_REST_REMINDER.eyeEnabled),
+      eyeIntervalMin: clamp(r.eyeIntervalMin, 5, 240, DEFAULT_REST_REMINDER.eyeIntervalMin),
+      waterEnabled: bool(r.waterEnabled, DEFAULT_REST_REMINDER.waterEnabled),
+      waterIntervalMin: clamp(r.waterIntervalMin, 10, 480, DEFAULT_REST_REMINDER.waterIntervalMin),
+      standEnabled: bool(r.standEnabled, DEFAULT_REST_REMINDER.standEnabled),
+      standIntervalMin: clamp(r.standIntervalMin, 15, 480, DEFAULT_REST_REMINDER.standIntervalMin)
+    }
+  }
   return {
     ...s,
     focusMinutes: clamp(s.focusMinutes, 5, 180, 25),
     shortBreakMinutes: clamp(s.shortBreakMinutes, 1, 30, 5),
     longBreakMinutes: clamp(s.longBreakMinutes, 10, 60, 20),
-    cyclesBeforeLongBreak: clamp(s.cyclesBeforeLongBreak, 2, 8, 4)
+    cyclesBeforeLongBreak: clamp(s.cyclesBeforeLongBreak, 2, 8, 4),
+    dailyGoalPomodoros: clamp(s.dailyGoalPomodoros, 0, 48, 0),
+    discipline: pick(s.discipline, ['strict', 'lenient'] as const, 'lenient'),
+    guardMode: pick(s.guardMode, ['gentle', 'strict'] as const, 'gentle'),
+    autoStartNext: bool(s.autoStartNext, false),
+    soundEnabled: bool(s.soundEnabled, true),
+    gaokaoDate: str(s.gaokaoDate, ''),
+    dreamSchool: str(s.dreamSchool, ''),
+    extraExamName: str(s.extraExamName, ''),
+    extraExamDate: str(s.extraExamDate, ''),
+    monitorEnabled: bool(s.monitorEnabled, true),
+    blacklist: cleanList(s.blacklist, 500),
+    whitelist: cleanList(s.whitelist, 500),
+    neutral: cleanList(s.neutral, 500),
+    breakGuardCover: bool(s.breakGuardCover, false),
+    floatEnabled: bool(s.floatEnabled, true),
+    floatOpacity: clampF(
+      Math.round((typeof s.floatOpacity === 'number' ? s.floatOpacity : Number.NaN) * 100) / 100,
+      0.3,
+      1,
+      0.65
+    ),
+    floatMode: pick(s.floatMode, ['auto', 'timer', 'plan'] as const, 'auto'),
+    floatClickThrough: bool(s.floatClickThrough, false),
+    floatPosition: finitePos(s.floatPosition),
+    autoLaunch: bool(s.autoLaunch, false),
+    checkUpdates: bool(s.checkUpdates, false),
+    sleepGuard: sleep(s.sleepGuard),
+    theme: pick(s.theme, ['auto', 'light', 'dark'] as const, 'auto'),
+    onboardingDone: bool(s.onboardingDone, false),
+    subjectWhitelistMap: mapOfLists(s.subjectWhitelistMap),
+    subjectWeeklyGoals: mapOfNums(s.subjectWeeklyGoals, 200),
+    colorTheme: pick(s.colorTheme, COLOR_THEMES.map((c) => c.id), 'cream'),
+    floatDress: pick(s.floatDress, FLOAT_DRESSES.map((d) => d.id), 'none'),
+    webStatsEnabled: bool(s.webStatsEnabled, true),
+    webBlockEnabled: bool(s.webBlockEnabled, false),
+    webBlocklist: cleanBlocklist(s.webBlocklist),
+    restReminder: rest(s.restReminder)
   }
 }
 

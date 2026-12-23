@@ -82,7 +82,7 @@ export class WindowManager {
       icon: iconPath() ?? undefined,
       webPreferences: {
         preload: PRELOAD,
-        sandbox: false,
+        sandbox: true,
         contextIsolation: true,
         nodeIntegration: false
       }
@@ -128,7 +128,7 @@ export class WindowManager {
       alwaysOnTop: true,
       webPreferences: {
         preload: PRELOAD,
-        sandbox: false,
+        sandbox: true,
         contextIsolation: true,
         nodeIntegration: false
       }
@@ -199,7 +199,7 @@ export class WindowManager {
       alwaysOnTop: true,
       webPreferences: {
         preload: PRELOAD,
-        sandbox: false,
+        sandbox: true,
         contextIsolation: true,
         nodeIntegration: false
       }
@@ -241,7 +241,7 @@ export class WindowManager {
         backgroundColor: '#00000000',
         webPreferences: {
           preload: PRELOAD,
-          sandbox: false,
+        sandbox: true,
           contextIsolation: true,
           nodeIntegration: false
         }
