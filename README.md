@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.2.9-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.3.0-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊番茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -46,10 +46,11 @@
 | 🎨 **主题装扮**（v0.2.6） | 5 套配色主题（奶油/樱花/薄荷/海洋/墨色）+ 悬浮窗小熊装扮徽章 |
 | 🚫 **网站拦截**（v0.2.7） | 专注中自动拦截名单内网站（去 bilibili.com 之类的域名即可，含全部子域），跳转到小熊提醒页；休息放行、结束专注自动恢复。需 Chrome/Edge 伴生扩展，温和模式即生效 |
 | 📈 **高效时段热力图 + 走神来源 Top5**（v0.2.9） | 统计页新增：一眼看清一天中哪个时段最专注、哪些来源最容易让你分心 |
+| 🛠️ **稳定性大修**（v0.3.0） | 六轮审计精修：设置读写全字段兜底（坏数据不再弄崩界面）、黑/白名单与悬浮窗坐标加校验、窗口沙箱加固、模拟考真正强制严格档、连续打卡天数与统计页口径统一；启动失败有中文弹窗提示，复制报表失败会提示重试 |
 
 ## 📥 下载与运行
 
-**最新版 v0.2.9 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.2.9/PomoCub-0.2.9-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.2.9/PomoCub-0.2.9-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.2.9)）
+**最新版 v0.3.0 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.0/PomoCub-0.3.0-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.0/PomoCub-0.3.0-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.0)）
 
 **方式一：安装版（推荐）**
 
@@ -103,6 +104,7 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 - [x] V1.x（v0.2.6 已交付）：网站使用统计 🌐、主题装扮 🎨（5 套配色 + 小熊徽章）
 - [x] V1.x（v0.2.7 已交付）：网站拦截二期 🚫（专注时温和拦截名单网站）
 - [x] V1.x（v0.2.9 已交付）：高效时段热力图 📈 + 走神来源 Top5、安装器焕新；下线艾宾浩斯复习（回归专注本职），三轮审计精修
+- [x] V1.x（v0.3.0 已交付）：第六轮全面审计六类缺陷修复——设置归一化全量兜底、名单与悬浮窗 IPC 校验、窗口沙箱加固、模拟考强制严格档、连续打卡口径统一、启动失败弹窗与复制失败提示
 - [ ] V2.x：桌面宠物、更多陪伴玩法
 - 完整规划见 [小熊番茄功能设计-V1.0.md](./小熊番茄功能设计-V1.0.md)
 
@@ -140,8 +142,9 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🌐🎨 **New in v0.2.6** — per-website usage stats (via companion extension), 5 color themes + bear badge dress-up for the floating widget.
 - 🚫 **New in v0.2.7** — website blocking during focus sessions (gentle mode, companion extension, redirects listed domains to a friendly bear page).
 - 📈 **New in v0.2.9** — focus-time heatmap + top-5 distraction sources, refreshed installer wizard; Ebbinghaus review removed (back to core focus).
+- 🛠️ **New in v0.3.0** — stability pass from six audit rounds: full-field settings normalization (corrupt data can no longer break the UI), validation on list / floating-widget IPC payloads, window sandbox hardening, exam mode actually enforces strict discipline, unified streak calculation, plus a Chinese startup-failure dialog and clearer clipboard-retry feedback.
 
-**Download** — grab `PomoCub-0.2.9-Setup.exe` (installer, recommended) or `PomoCub-0.2.9-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases) (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.3.0-Setup.exe` (installer, recommended) or `PomoCub-0.3.0-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.0) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
