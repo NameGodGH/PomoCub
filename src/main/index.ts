@@ -348,7 +348,8 @@ function toggleStartPause(): void {
   } else if (st === 'break' || st === 'long-break') {
     engine.skipBreak()
   } else {
-    // idle：以上次模式快速开始
+    // idle：以上次模式快速开始（无任务绑定，先清掉上一次的科目放行名单）
+    monitor?.setSubjectExtras(null, [])
     void engine.start({ mode: 'pomodoro', discipline: settings.discipline, guardMode: settings.guardMode })
   }
 }
@@ -383,7 +384,7 @@ function quitApp(): void {
   monitor?.stop()
   hotkey?.unregisterAll()
   tray?.destroy()
-  engine?.abandon('应用退出') // 进行中记录如实关闭
+  engine?.abandon('应用退出', false) // 进行中记录如实关闭；退出不再广播安慰气泡
   windows?.destroyAll()
   closeDatabase()
   app.quit()

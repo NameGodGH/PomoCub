@@ -28,6 +28,9 @@ import { BACKUP_SCHEMA, backupFileName, validateBackup } from '../shared/backup'
 import { weekStartKey, weeklySubjectProgress } from '../shared/stats'
 import { defaultSettings } from '../shared/types'
 
+/** 速记/快速捕捉的单条文本上限（本地库无长度约束，防止刷屏式脏数据） */
+const NOTES_MAX_CHARS = 2000
+
 export interface IpcContext {
   db: DB
   engine: PomodoroEngine
@@ -212,7 +215,10 @@ export function registerIpc(ctx: IpcContext): void {
   })
 
   /* ---------- 速记 ---------- */
-  ipcMain.handle('pc:notes:add', (_e, content: string) => {
+  ipcMain.handle('pc:notes:add', (_e, raw: unknown) => {
+    // 渲染层已限制长度，这里兜底：IPC 直调超长文本会让 DB/广播背大包
+    const content = (typeof raw === 'string' ? raw : '').slice(0, NOTES_MAX_CHARS)
+    if (!content.trim()) return 0
     const id = notesRepo.add(db, engine.currentRecordId, content)
     windows.broadcast('note-added', { content })
     return id
@@ -221,7 +227,7 @@ export function registerIpc(ctx: IpcContext): void {
 
   /* ---------- 快速捕捉 ---------- */
   ipcMain.handle('pc:quickadd:submit', (_e, p: { mode: 'task' | 'note'; text: string }) => {
-    const text = (p.text ?? '').trim()
+    const text = (typeof p?.text === 'string' ? p.text : '').trim().slice(0, NOTES_MAX_CHARS)
     if (!text) return { ok: false }
     if (p.mode === 'note') {
       notesRepo.add(db, engine.currentRecordId, text)

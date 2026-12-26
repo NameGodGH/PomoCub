@@ -1,7 +1,7 @@
 /**
  * 小熊番茄 —— 系统托盘（常驻：倒计时 tooltip + 快捷菜单）
  */
-import { Tray, Menu, nativeImage, app } from 'electron'
+import { Tray, Menu, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { PomodoroSnapshot } from '../../shared/types'
@@ -142,5 +142,3 @@ export class TrayService {
     }
   }
 }
-
-export { app }

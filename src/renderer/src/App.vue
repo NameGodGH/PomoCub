@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/app'
 import { daysUntilGaokao } from '../../shared/types'
 import BearAvatar from './components/BearAvatar.vue'
@@ -95,15 +95,22 @@ const bubbleIcon = computed(() => {
   return '💬'
 })
 
-// 主题跟随设置
+// 主题跟随设置（系统深浅色由 mediaQuery 监听，prefersDark() 本身不是响应式依赖）
 watch(
-  () => [store.settings.theme, store.settings.colorTheme, prefersDark()],
+  () => [store.settings.theme, store.settings.colorTheme],
   () => applyTheme(),
   { immediate: false }
 )
 
+/** 系统深浅色媒体查询：theme === 'auto' 时跟随，必须显式监听 change */
+const darkMedia: MediaQueryList | null =
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+function onSystemThemeChange(): void {
+  applyTheme()
+}
+
 function prefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  return darkMedia?.matches ?? false
 }
 
 function applyTheme(): void {
@@ -131,9 +138,14 @@ onMounted(async () => {
   store.listen()
   await store.loadAll()
   applyTheme()
+  darkMedia?.addEventListener('change', onSystemThemeChange)
   showOnboarding.value = !store.settings.onboardingDone
   // 专注开始时自动切到专注页
   // （由 Focus 页自身监听）
+})
+
+onBeforeUnmount(() => {
+  darkMedia?.removeEventListener('change', onSystemThemeChange)
 })
 </script>
 

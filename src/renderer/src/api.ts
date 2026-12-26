@@ -100,6 +100,8 @@ export const api = {
         totalPomodoros: number
         totalSeconds: number
         currentStreak: number
+        /** 历史最长连续打卡天数（成就判定用） */
+        bestStreak: number
         maxPomodorosInDay: number
         longestFocusSec: number
       }

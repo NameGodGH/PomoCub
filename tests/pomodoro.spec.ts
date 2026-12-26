@@ -171,6 +171,40 @@ describe('PomodoroEngine 基础流转', () => {
     expect(engine.currentState).toBe('idle')
   })
 
+  it('放弃 → 触发 onAbandoned（安慰气泡），退出收尾传 false 不触发', () => {
+    const store = memStore()
+    let t = 1_000_000
+    const got: PomodoroRecord[] = []
+    const engine = new PomodoroEngine(
+      store,
+      () => defaultSettings(),
+      {
+        onSnapshot: () => {},
+        onStarted: () => {},
+        onPaused: () => {},
+        onResumed: () => {},
+        onCompleted: () => {},
+        onAbandoned: (rec) => got.push(rec),
+        onBreakFinished: () => {}
+      },
+      () => t
+    )
+    engine.start({ mode: 'pomodoro', plannedMinutes: 25 })
+    t += 120_000
+    engine.abandon('临时有事')
+    expect(got).toHaveLength(1)
+    expect(got[0].status).toBe('abandoned')
+    expect(got[0].abandonReason).toBe('临时有事')
+    expect(got[0].actualSeconds).toBe(120)
+
+    // 退出应用时的被动收尾不再广播
+    engine.start({ mode: 'pomodoro', plannedMinutes: 25 })
+    t += 60_000
+    engine.abandon('应用退出', false)
+    expect(got).toHaveLength(1)
+    expect(store.records[1].status).toBe('abandoned')
+  })
+
   it('休息结束 → 回 idle，不自动开始下一个（默认）', () => {
     const store = memStore()
     const { engine, advance } = makeEngine(store, { focusMinutes: 5, shortBreakMinutes: 5 })

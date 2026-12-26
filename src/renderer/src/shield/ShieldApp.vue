@@ -4,7 +4,7 @@
       <BearAvatar mood="doubt" :size="120" />
       <template v-if="isSleep">
         <h1>🌙 该和今天说晚安了</h1>
-        <p class="detect">已经 {{ clock(nowSec) }} 啦。卷子明天还在，眼睛和大脑今晚要下班。</p>
+        <p class="detect">已经 {{ nowText }} 啦。卷子明天还在，眼睛和大脑今晚要下班。</p>
         <div class="cf-foot" style="justify-content: center; margin-top: 18px">
           <button class="back" @click="snooze">再学 10 分钟 🌙</button>
           <button class="back" style="background: rgba(255,255,255,0.12)" @click="goodnight">睡了，晚安 ✨</button>
@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, onPcEvent } from '../api'
 import { clock } from '../../../shared/stats'
 import type { PomodoroSnapshot } from '../../../shared/types'
@@ -46,7 +46,14 @@ const snapshot = ref<PomodoroSnapshot | null>(null)
 const processName = ref('')
 // ---------- 就寝锁特判（主进程用哨兵进程名 __sleep__ 区分） ----------
 const isSleep = computed(() => processName.value === '__sleep__')
-const nowSec = ref(0)
+// 当前钟点（HH:mm）：就寝锁是常驻遮挡窗，必须自己走时，此前只在挂载时取一次
+const nowText = ref('')
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+function tickClock(): void {
+  const d = new Date()
+  nowText.value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
 
 async function snooze(): Promise<void> {
   await api.sleepSnooze(10)
@@ -60,11 +67,16 @@ onMounted(async () => {
   // 从 #shield?p=xxx 读取进程名
   const m = /p=([^&]+)/.exec(window.location.hash)
   processName.value = m ? decodeURIComponent(m[1]).replace(/\.exe$/i, '') : ''
-  nowSec.value = Math.floor(Date.now() / 1000)
+  tickClock()
+  clockTimer = setInterval(tickClock, 15_000)
   snapshot.value = await api.snapshot()
   onPcEvent((e) => {
     if (e.type === 'snapshot') snapshot.value = e.data as PomodoroSnapshot
   })
+})
+
+onBeforeUnmount(() => {
+  if (clockTimer !== null) clearInterval(clockTimer)
 })
 
 function back(): void {

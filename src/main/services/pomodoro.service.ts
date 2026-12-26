@@ -256,20 +256,45 @@ export class PomodoroEngine {
     return true
   }
 
-  /** 放弃：记录未完成，回 idle（不自动开始下一个） */
-  abandon(reason = ''): void {
+  /**
+   * 放弃：记录未完成，回 idle（不自动开始下一个）
+   * @param notify 是否触发 onAbandoned（退出应用时的被动收尾传 false，避免销毁前多余广播）
+   */
+  abandon(reason = '', notify = true): void {
     const s = this.state
     if (s.state !== 'focusing' && s.state !== 'paused' && s.state !== 'break' && s.state !== 'long-break') return
     const elapsed = this.elapsedMs()
+    const abandonReason = reason || '主动放弃'
+    let rec: PomodoroRecord | null = null
     if (s.recordId) {
       this.store.updateRecord(s.recordId, {
         status: 'abandoned',
         endedAt: new Date(this.now()).toISOString(),
         actualSeconds: Math.floor(elapsed / 1000),
-        abandonReason: reason || '主动放弃'
+        abandonReason
       })
+      // 放弃也要回给装配层（安慰气泡），此前回调注册了却从未触发
+      rec = {
+        id: s.recordId,
+        taskId: s.taskId,
+        subjectId: null,
+        mode: s.mode,
+        discipline: s.discipline,
+        guardMode: s.guardMode,
+        dayKey: localDayKey(),
+        startedAt: new Date(s.startedAtMs).toISOString(),
+        endedAt: new Date(this.now()).toISOString(),
+        plannedMinutes: s.plannedMinutes,
+        actualSeconds: Math.floor(elapsed / 1000),
+        status: 'abandoned',
+        pauseCount: s.pauseCount,
+        abandonReason,
+        taskSwitched: s.taskSwitched,
+        isManual: false
+      }
     }
     this.toIdle()
+    if (rec && notify) this.cb.onAbandoned(rec)
     this.emit()
   }
 

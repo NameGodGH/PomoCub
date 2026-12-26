@@ -123,16 +123,25 @@ watch(
 
 onMounted(() => {
   document.addEventListener('mousemove', onCtPointerMove)
+  darkMedia?.addEventListener('change', onSystemThemeChange)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousemove', onCtPointerMove)
   if (ctThrottle !== null) clearTimeout(ctThrottle)
+  darkMedia?.removeEventListener('change', onSystemThemeChange)
 })
 
 /* ---- 主题：悬浮窗是独立窗口（同 html），自己设 data-theme / data-color ---- */
+/** 系统深浅色媒体查询：theme === 'auto' 时跟随，change 必须显式监听（matchMedia().matches 不是响应式依赖） */
+const darkMedia: MediaQueryList | null =
+  typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+function onSystemThemeChange(): void {
+  applyFloatTheme()
+}
+
 function prefersDark(): boolean {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  return darkMedia?.matches ?? false
 }
 
 function applyFloatTheme(): void {

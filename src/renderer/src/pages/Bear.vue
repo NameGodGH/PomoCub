@@ -47,8 +47,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import BearAvatar from '../components/BearAvatar.vue'
-import { computeStreak } from '../../../shared/badges'
-import { localDayKey } from '../../../shared/types'
 
 const store = useAppStore()
 const dream = ref('')
@@ -93,10 +91,10 @@ onMounted(async () => {
   // 回归修复:此前错把「今日完成数」当「累计总数」赋值(personalRec 被丢弃),
   // 里程碑每天清零。statsPersonal 现在聚合返回全历史 totalPomodoros。
   totalPomodoros.value = personalRec.totalPomodoros
-  // 连续天数与统计页同口径：今天没打卡从昨天起算（computeStreak 共享实现）
-  const tr = await api.statsTrend(14)
-  const checked = new Set(tr.trend.filter((d) => d.count > 0).map((d) => d.dayKey))
-  streak.value = computeStreak(checked, localDayKey())
+  // 连续天数与统计页完全同口径：直接用 pc:stats:calendar 的全历史聚合结果
+  // （v0.3.0 曾只取 14 天趋势，连续超过 14 天会被截断）
+  const cal = await api.statsCalendar()
+  streak.value = cal.streak
 })
 </script>
 
