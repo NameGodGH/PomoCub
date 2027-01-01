@@ -94,6 +94,9 @@ export interface DistractionRecord {
   isFalsePositive: boolean
 }
 
+/** 速记单条上限（主进程落库前截断，渲染层输入框同步限长） */
+export const NOTES_MAX_CHARS = 2000
+
 export interface QuickNoteRecord {
   id: number
   pomodoroId: number | null
@@ -120,6 +123,8 @@ export interface PomodoroSnapshot {
   completedToday: number
   /** 当前长休前的循环序号（1..N） */
   cycleIndex: number
+  /** 当前进行中的番茄记录 id —— 速记挂载点；空闲时为 null */
+  recordId: number | null
 }
 
 export interface TodaySummary {
@@ -531,12 +536,56 @@ export function normalizeSettings(s: AppSettings): AppSettings {
 
 /* ============ 工具 ============ */
 
+/** 科目名长度上限（科目标签、统计图例、悬浮窗都按这个长度排版） */
+export const SUBJECT_NAME_MAX = 24
+
+/**
+ * 规范化科目名：折叠中间连续空白、去首尾空格、按上限截断。
+ * 返回 null 表示不可用（非字符串、空串或纯空白）——调用方据此拒绝写入。
+ */
+export function normalizeSubjectName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const name = raw.replace(/\s+/g, ' ').trim()
+  if (!name) return null
+  return name.slice(0, SUBJECT_NAME_MAX)
+}
+
 /** 本地日期键 YYYY-MM-DD */
 export function localDayKey(date = new Date()): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
+}
+
+
+/** 两位补零（本地时间格式化内部用） */
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/**
+ * ISO 时间串 → 本地「YYYY-MM-DD HH:mm:ss」。
+ * 库里一律存 UTC ISO（跨时区/排序都安全），只在给人看的地方（CSV 导出等）转成本地时间。
+ * 解析失败时原样返回，避免导出出现 Invalid Date。
+ */
+export function localDateTime(input: string | Date | null | undefined): string {
+  if (input === null || input === undefined || input === '') return ''
+  const d = input instanceof Date ? input : new Date(input)
+  if (Number.isNaN(d.getTime())) return typeof input === 'string' ? input : ''
+  return (
+    `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ` +
+    `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`
+  )
+}
+
+/**
+ * 本地时间戳「YYYYMMDD-HHmmss」，用于导出文件名。
+ * 原来用 toISOString() 会按 UTC 取名，东八区下文件名比本地时间早 8 小时，容易和别的导出混淆。
+ */
+export function localStamp(date = new Date()): string {
+  const d = Number.isNaN(date.getTime()) ? new Date() : date
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
 }
 
 /** 距高考天数（含当天为 0） */

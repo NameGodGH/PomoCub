@@ -47,6 +47,21 @@
       </div>
       <div class="hint" v-if="snapshot?.discipline === 'strict'">严格模式：专注中不可暂停，坚持住！</div>
       <AmbientBar style="margin-top: 10px" />
+
+      <!-- 专注速记：快捷键记下的、手动补的，都挂在这个番茄记录上 -->
+      <div v-if="snapshot?.recordId" class="notes">
+        <div class="n-head">
+          ✏️ 专注速记
+          <small>{{ notes.length ? notes.length + ' 条' : '想到什么就记下来，不打断计时' }} · Alt+Shift+N</small>
+        </div>
+        <ul v-if="notes.length" class="n-list">
+          <li v-for="n in notes" :key="n.id">{{ n.content }}</li>
+        </ul>
+        <div class="n-add">
+          <input v-model="noteDraft" :maxlength="NOTE_MAX" placeholder="记一笔…（Enter 保存）" @keyup.enter="addNote" />
+          <button class="btn small" :disabled="!noteDraft.trim() || noteBusy" @click="addNote">保存</button>
+        </div>
+      </div>
     </div>
 
     <!-- ========== 空闲：配置 + 确认卡 ========== -->
@@ -191,12 +206,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { clock } from '../../../shared/stats'
 import { EXAM_PRESETS, formatExamReport, type ExamReport } from '../../../shared/exam'
-import type { Task } from '../../../shared/types'
+import { NOTES_MAX_CHARS, type QuickNoteRecord, type Task } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 import AmbientBar from '../components/AmbientBar.vue'
 
@@ -350,7 +365,51 @@ async function abandon(): Promise<void> {
   abandonMsg.value = ''
 }
 
-onUnmounted(holdCancel)
+/* ---------- 专注速记（挂在当前番茄记录上） ---------- */
+const NOTE_MAX = NOTES_MAX_CHARS
+const notes = ref<QuickNoteRecord[]>([])
+const noteDraft = ref('')
+const noteBusy = ref(false)
+
+async function loadNotes(): Promise<void> {
+  const rid = store.snapshot?.recordId
+  if (!rid) {
+    notes.value = []
+    return
+  }
+  notes.value = await api.notesByPomodoro(rid)
+}
+
+async function addNote(): Promise<void> {
+  const text = noteDraft.value.trim()
+  if (!text || noteBusy.value) return
+  noteBusy.value = true
+  try {
+    await api.addNote(text)
+    noteDraft.value = ''
+    // 以库为准回读：id、时间戳与「是否真的落库」都由主进程决定
+    await loadNotes()
+  } finally {
+    noteBusy.value = false
+  }
+}
+
+/** 换番茄记录就换一批速记 */
+watch(() => store.snapshot?.recordId, () => void loadNotes(), { immediate: true })
+/** 快捷键速记发生在迷你窗，主进程广播 note-added 后刷新本页 */
+let offNoteAdded: (() => void) | null = null
+onMounted(() => {
+  offNoteAdded = window.pc.onEvent((e) => {
+    if (e.type === 'note-added') void loadNotes()
+  })
+})
+
+// 本页会被 v-if 频繁挂载/卸载：退订必须成对，否则每进一次专注页就多一条常驻监听
+onUnmounted(() => {
+  offNoteAdded?.()
+  offNoteAdded = null
+  holdCancel()
+})
 </script>
 
 <style scoped>
@@ -532,6 +591,55 @@ onUnmounted(holdCancel)
 
 .switch {
   width: auto;
+}
+
+/* 专注速记 */
+.notes {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.n-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.n-head small {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.n-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.n-list li {
+  margin: 3px 0;
+  word-break: break-word;
+}
+
+.n-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.n-add input {
+  flex: 1;
 }
 
 /* 休息 */

@@ -24,7 +24,9 @@ export const api = {
   /* 科目 */
   listSubjects: () => window.pc.invoke<Subject[]>('pc:subjects:list'),
   createSubject: (name: string, color: string) =>
-    window.pc.invoke<Subject>('pc:subjects:create', { name, color }),
+    window.pc.invoke<Subject | null>('pc:subjects:create', { name, color }),
+  renameSubject: (id: number, name: string, color?: string) =>
+    window.pc.invoke<Subject | null>('pc:subjects:rename', { id, name, color }),
   removeSubject: (id: number) => window.pc.invoke<void>('pc:subjects:remove', id),
 
   /* 任务 */
@@ -54,6 +56,8 @@ export const api = {
     window.pc.invoke<{ ok: boolean }>('pc:quickadd:submit', { mode, text }),
   notesByPomodoro: (id: number) =>
     window.pc.invoke<QuickNoteRecord[]>('pc:notes:by-pomodoro', id),
+  /** 手动补一条速记（挂当前番茄；无进行中记录时挂 null） */
+  addNote: (content: string) => window.pc.invoke<number>('pc:notes:add', content),
 
   /* 分心 */
   setPassword: (pw: string | null) => window.pc.invoke<AppSettings>('pc:settings:set-password', pw),
@@ -145,6 +149,6 @@ export const api = {
   showMain: () => window.pc.invoke<void>('pc:window:show-main')
 }
 
-export function onPcEvent(callback: (e: { type: string; data?: unknown }) => void): void {
-  window.pc.onEvent(callback)
+export function onPcEvent(callback: (e: { type: string; data?: unknown }) => void): () => void {
+  return window.pc.onEvent(callback)
 }

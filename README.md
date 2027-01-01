@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.3.1-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.3.2-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊番茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -37,7 +37,7 @@
 | 🗓️ **打卡日历 + 成就墙**（v0.2.4） | 当月热力月历（颜色越深当天专注越久）+ 连续打卡天数；12 枚成就徽章带解锁进度 |
 | ☕ **休息提醒**（v0.2.4） | 护眼 20-20-20 / 喝水 / 站立三档，间隔可调；休息中的番茄不提醒 |
 | 🎯 **每日专注目标**（v0.2.4） | 今日页进度条 + 悬浮窗头部 🍅x/y + 托盘进度，达成时小熊冒泡庆祝 |
-| 📤 **数据导出**（v0.2.4） | 一键导出番茄记录 / 任务清单 / 分心记录三段 CSV（UTF-8 BOM，Excel 直接打开不乱码） |
+| 📤 **数据导出**（v0.2.4，v0.3.2 补名称与本地时间） | 一键导出番茄记录 / 任务清单 / 分心记录三段 CSV（UTF-8 BOM，Excel 直接打开不乱码）；番茄记录与分心记录都直接给「科目」名称（分心还能顺查番茄），模式/状态/优先级等枚举列一律中文，不用对着 ID 与英文枚举猜，导出即可按科目做透视 |
 | 🎯 **科目周目标**（v0.2.5） | 给重点科目定每周番茄数，统计页看进度条，周一自动重开；没达标不焦虑，达标有 🎉 |
 | 📦 **数据备份 / 恢复**（v0.2.5） | 一键导出 JSON 全量备份（科目/任务/番茄/走神/速记/设置），换机或误删一键还原 |
 | ⏱️ **估时校准**（v0.2.5） | 对比任务预估与实际用时，「实际 ÷ 预估」告诉你该排紧还是排松 |
@@ -48,10 +48,16 @@
 | 📈 **高效时段热力图 + 走神来源 Top5**（v0.2.9） | 统计页新增：一眼看清一天中哪个时段最专注、哪些来源最容易让你分心 |
 | 🛠️ **稳定性大修**（v0.3.0） | 六轮审计精修：设置读写全字段兜底（坏数据不再弄崩界面）、黑/白名单与悬浮窗坐标加校验、窗口沙箱加固、模拟考真正强制严格档、连续打卡天数与统计页口径统一；启动失败有中文弹窗提示，复制报表失败会提示重试 |
 | 🧪 **代码层自查八修**（v0.3.1） | 第七轮逐文件代码自查：连续打卡改用全历史（不再被 14 天截断）、系统深浅色切换真正跟随（主界面 + 悬浮窗）、就寝锁钟点实时走时、放弃番茄重新出现安慰气泡；速记文本加长度上限 |
+| 🕗 **导出时间本地化**（v0.3.2） | 导出的 CSV「开始/结束/创建/完成时间」列与诊断文件名一律按本地时区显示（库内仍存 UTC ISO，跨时区与排序不受影响）——东八区不再看到早 8 小时的怪时间 |
+| ✏️ **科目重命名**（v0.3.2） | 任务页科目标签双击即改名，Enter 保存 / Esc 取消；名字自动去首尾空格、折叠多余空白、限长 24 字，空名由主进程拒绝——打错科目不用删掉重建，历史归属与任务关联都不丢 |
+| 🌅 **跨天自动换天**（v0.3.2） | 电脑整夜开着也不怕：主进程每秒比对本地日期，一过零点就通知所有窗口换天——「今日番茄数」从 0 开始、今日待办按新的一天重取、统计页「今天」高亮与周目标进度跟着走，不用重启程序；任务页「今日」筛选与今日页同一口径（顺延到明天的任务不会两边打架，往天的完成实例也不再堆在「今日」里） |
+| ✏️ **专注速记上屏**（v0.3.2） | 专注中按 `Alt+Shift+N` 记下的一行念头，现在直接列在专注页的「✏️ 专注速记」卡里，也能随手补一条（Enter 保存）；速记挂在当前这条番茄记录上，暂停时不丢，结束专注自动收起，导出/备份里都还在 |
+| 🔔 **事件订阅可退订**（v0.3.2） | 修掉一处隐性内存泄漏：preload 的事件订阅原来只能加不能退，页面每进一次「专注」就多留一条常驻监听，长时间使用后一次速记会触发多轮数据库查询。现在 `pc.onEvent` 返回退订函数，专注页卸载时成对解绑（并补了退订后不再收事件、二次退订安全的自动化断言） |
+| 🔌 **IPC 三层一致性护栏**（v0.3.2） | 清理两条只注册、没人调用的死通道（`pc:stats:records` / `pc:float:toggle`），并新增静态一致性测试：主进程 `ipcMain.handle`、preload 白名单、渲染层 `invoke` 三份源码互相对账，缺注册、留死通道、拼错通道名都会当场测试失败 |
 
 ## 📥 下载与运行
 
-**最新版 v0.3.1 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.1/PomoCub-0.3.1-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.1/PomoCub-0.3.1-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.1)）
+**最新版 v0.3.2 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.2/PomoCub-0.3.2-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.2/PomoCub-0.3.2-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.2)）
 
 **方式一：安装版（推荐）**
 
@@ -86,7 +92,7 @@ npm run dev      # 开发模式（热重载）
 
 ```bash
 npm run dev        # 开发（HMR）
-npm test           # 单元测试（vitest，244 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
+npm test           # 单元测试（vitest，302 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
 npm run dist       # 打包双轨 exe（dist/小熊番茄安装版-x.y.z.exe + 小熊番茄便携版-x.y.z.exe）
@@ -107,6 +113,13 @@ node scripts/ui-verify.mjs   # CDP 自动化 UI 验证（隔离数据库，不�
 - [x] V1.x（v0.2.9 已交付）：高效时段热力图 📈 + 走神来源 Top5、安装器焕新；下线艾宾浩斯复习（回归专注本职），三轮审计精修
 - [x] V1.x（v0.3.0 已交付）：第六轮全面审计六类缺陷修复——设置归一化全量兜底、名单与悬浮窗 IPC 校验、窗口沙箱加固、模拟考强制严格档、连续打卡口径统一、启动失败弹窗与复制失败提示
 - [x] V1.x（v0.3.1 已交付）：第七轮代码层自查八项修复——连续打卡改用全历史（不再被 14 天截断）、系统深浅色跟随生效（主界面与悬浮窗）、就寝锁钟点实时走时、放弃番茄触发安慰气泡、类型补全与 IPC 文本边界
+- [x] V1.x（v0.3.2 已交付）：科目重命名（任务页双击内联编辑 + 主进程名规范化：折叠空白/限长 24 字/拒绝空名）
+- [x] V1.x（v0.3.2 已交付）：导出时间本地化（CSV 时间列 + 诊断文件名按本地时区，不再直出 UTC）
+- [x] V1.x（v0.3.2 已交付）：CSV 导出可读性（番茄给「任务/科目」、分心顺查「科目」，模式/状态/优先级/分心类型等枚举列中文化）
+- [x] V1.x（v0.3.2 已交付）：跨天自动换天（主进程检测本地日变化 → 广播 day-changed → 今日数/待办/统计/托盘一起换天，删掉三处页面轮询）
+- [x] V1.x（v0.3.2 已交付）：任务页「今日」筛选与主进程同口径（抽 shared/today-list 纯函数：顺延到明天的、往天的完成实例不再混进「今日」；补上 `is_today` 前置条件，并加真实 SQLite 口径一致性测试防漂移）
+- [x] V1.x（v0.3.2 已交付）：专注速记上屏（把已落库的速记接回专注页：按当前番茄记录 id 拉取列表、可手动补记、结束专注后收起；`pc:notes:add` 死通道接活）
+- [x] V1.x（v0.3.2 已交付）：事件订阅可退订（preload `onEvent` 返回 disposer，专注页 `onUnmounted` 成对解绑，ui-verify 断言退订后不再收事件）
 - [ ] V2.x：桌面宠物、更多陪伴玩法
 - 完整规划见 [小熊番茄功能设计-V1.0.md](./小熊番茄功能设计-V1.0.md)
 
@@ -145,9 +158,10 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 🚫 **New in v0.2.7** — website blocking during focus sessions (gentle mode, companion extension, redirects listed domains to a friendly bear page).
 - 📈 **New in v0.2.9** — focus-time heatmap + top-5 distraction sources, refreshed installer wizard; Ebbinghaus review removed (back to core focus).
 - 🛠️ **New in v0.3.0** — stability pass from six audit rounds: full-field settings normalization (corrupt data can no longer break the UI), validation on list / floating-widget IPC payloads, window sandbox hardening, exam mode actually enforces strict discipline, unified streak calculation, plus a Chinese startup-failure dialog and clearer clipboard-retry feedback.
+- ✏️🔌 **New in v0.3.2** — subject rename (double-click a subject chip, Enter to save, names normalized to 24 chars), readable CSV export (local timestamps, task/subject names, Chinese enum labels), automatic day rollover at midnight without restarting, task-page "today" filter now shares one pure function with the main process (with a real-SQLite parity test), focus-session scratch notes shown on the focus page (`pc:notes:add` revived), `pc.onEvent` now returns an unsubscribe function (fixes a listener leak), plus two dead IPC channels removed and a new static three-layer IPC consistency test.
 - 🛠️ **New in v0.3.1** — code-level self-audit round seven: the bear-page streak now uses full history (no longer truncated at 14 days), system dark/light changes are actually followed (main window + floating widget), the bedtime shield clock ticks live, abandoning a pomodoro shows the comfort bubble again, plus type completeness and IPC text bounds.
 
-**Download** — grab `PomoCub-0.3.1-Setup.exe` (installer, recommended) or `PomoCub-0.3.1-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.1) (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.3.2-Setup.exe` (installer, recommended) or `PomoCub-0.3.2-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.2) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 

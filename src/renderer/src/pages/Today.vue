@@ -142,19 +142,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { clock, humanDuration } from '../../../shared/stats'
 import { QUOTES } from '../../../shared/quotes'
 import type { Task, TodaySummary } from '../../../shared/types'
-import { daysUntilGaokao, localDayKey } from '../../../shared/types'
+import { daysUntilGaokao } from '../../../shared/types'
 import BearAvatar from '../components/BearAvatar.vue'
 
 const store = useAppStore()
-/** 今天(YYYY-MM-DD)。用 ref 存:应用挂着跨天时,守望定时器发现日期变化就整页刷新 */
-const todayKey = ref(localDayKey(new Date()))
-let dayWatchTimer: ReturnType<typeof setInterval> | null = null
+/** 今天(YYYY-MM-DD)：由主进程跨天广播驱动（store.dayKey），不再本页 30 秒轮询 */
+const todayKey = computed(() => store.dayKey)
 const summary = ref<TodaySummary | null>(null)
 const intercepted = ref(0)
 const showManual = ref(false)
@@ -195,19 +194,16 @@ function nextQuote(): void {
 onMounted(() => {
   nextQuote()
   quoteTimer = setInterval(nextQuote, 30 * 60 * 1000)
-  /* 跨天守望:应用挂着过夜后,日期一变就刷新待办/今日概览 */
-  dayWatchTimer = setInterval(() => {
-    const k = localDayKey(new Date())
-    if (k === todayKey.value) return
-    todayKey.value = k
-    void store.refreshTasks()
-    void refreshSummary()
-  }, 30 * 1000)
 })
 onUnmounted(() => {
   if (quoteTimer) clearInterval(quoteTimer)
-  if (dayWatchTimer) clearInterval(dayWatchTimer)
 })
+
+/* 跨天：主进程检测到本地日变化 → store.dayKey 更新 → 重取今日概览（今日待办由 store 统一刷新） */
+watch(
+  () => store.dayKey,
+  () => void refreshSummary()
+)
 
 function subjectColor(id: number | null): string {
   return store.subjects.find((s) => s.id === id)?.color ?? 'var(--border)'

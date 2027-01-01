@@ -262,6 +262,66 @@ async function runPhase(label, isFirstRun) {
       `)
       check('任务页添加任务（入库 + 今日标记）', taskOk.ok, taskOk.why)
 
+      // 科目重命名（UI 新建 → 双击标签 → 内联输入 → Enter 保存；空名由主进程拒绝）
+      const renameOk = await evaluate(`
+        (async () => {
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+          // 走 UI 新建：直接 IPC 建科目不会刷新渲染层 store，页面上看不到标签
+          const addInput = document.querySelector('.subj-add input')
+          if (!addInput) return { ok: false, why: 'subject add input not found' }
+          setter.call(addInput, '化学')
+          addInput.dispatchEvent(new Event('input', { bubbles: true }))
+          await new Promise((r) => setTimeout(r, 150))
+          const addBtn = [...document.querySelectorAll('.subj-add button')].find((b) => b.textContent.includes('添加'))
+          if (!addBtn) return { ok: false, why: 'subject add button not found' }
+          addBtn.click()
+
+          let chip = null
+          for (let i = 0; i < 40; i++) {
+            chip = [...document.querySelectorAll('.subj-list .subj')].find((el) => el.innerText.includes('化学'))
+            if (chip) break
+            await new Promise((r) => setTimeout(r, 100))
+          }
+          if (!chip) return { ok: false, why: 'subject chip not found after add' }
+
+          const created = (await window.pc.invoke('pc:subjects:list')).find((s) => s.name === '化学')
+          if (!created) return { ok: false, why: 'subject not persisted' }
+
+          const nameEl = chip.querySelector('.subj-name')
+          if (!nameEl) return { ok: false, why: 'name element not found' }
+          nameEl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+          let input = null
+          for (let i = 0; i < 30; i++) {
+            input = document.querySelector('.subj-list .subj-edit')
+            if (input) break
+            await new Promise((r) => setTimeout(r, 100))
+          }
+          if (!input) return { ok: false, why: 'inline input not opened' }
+
+          setter.call(input, '化学·必修')
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          await new Promise((r) => setTimeout(r, 150))
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+          await new Promise((r) => setTimeout(r, 900))
+
+          const saved = await window.pc.invoke('pc:subjects:list')
+          const renamed = saved.find((s) => s.id === created.id)?.name === '化学·必修'
+          const noDup = saved.filter((s) => s.name === '化学·必修').length === 1
+          const chipText = [...document.querySelectorAll('.subj-list .subj')].map((el) => el.innerText).join('|')
+          const uiOk = chipText.includes('化学·必修') && !document.querySelector('.subj-list .subj-edit')
+
+          const snapshot = (list) => list.map((s) => s.id + ':' + s.name).sort().join(',')
+          const before = snapshot(saved)
+          const rejected = await window.pc.invoke('pc:subjects:rename', { id: created.id, name: '   ' })
+          const dbStable = snapshot(await window.pc.invoke('pc:subjects:list')) === before
+          return {
+            ok: renamed && noDup && uiOk && rejected === null && dbStable,
+            why: 'renamed=' + renamed + ' noDup=' + noDup + ' ui=' + uiOk + ' rejected=' + JSON.stringify(rejected) + ' dbStable=' + dbStable
+          }
+        })()
+      `)
+      check('科目重命名（UI 新建 → 双击内联 → Enter 保存；空名被拒）', renameOk.ok, renameOk.why)
+
       // 4.7 首考倒计时 + 名言
       await evaluate(`window.pc.invoke('pc:settings:patch', ${JSON.stringify({ extraExamName: '浙江首考', extraExamDate: '2027-01-08' })})`)
       await sleep(700)
@@ -422,6 +482,141 @@ async function runPhase(label, isFirstRun) {
         })()
       `)
       check('悬浮窗数据源就绪（dreamSchool 已在 settings 广播链路）', floatOk)
+
+      // v0.3.2：顺延后任务页「今日」筛选与今日页同口径（顺延的任务不该再算今日，且要能一键拉回）
+      const postponeOk = await evaluate(`
+        (async () => {
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          const nav = (i) => document.querySelectorAll('.nav-item')[i].click()
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+          const TITLE = '顺延口径验证任务'
+
+          // 1) 任务页 UI 新建一个今日任务
+          nav(1)
+          await sleep(400)
+          const input = document.querySelector('.page.tasks .nt-title')
+          if (!input) return { ok: false, why: '任务页标题输入框没找到' }
+          setter.call(input, TITLE)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          await sleep(120)
+          const addBtn = [...document.querySelectorAll('.page.tasks .nt-row button')].find((b) => b.textContent.includes('添加'))
+          if (!addBtn) return { ok: false, why: '添加按钮没找到' }
+          addBtn.click()
+          await sleep(900)
+
+          // 2) 今日页点「未完成顺延到明天」（走真实 UI，与用户操作一致）
+          nav(0)
+          await sleep(500)
+          const postponeBtn = [...document.querySelectorAll('.page.today button')].find((b) => b.textContent.includes('顺延到明天'))
+          if (!postponeBtn) return { ok: false, why: '顺延按钮没找到' }
+          postponeBtn.click()
+          await sleep(900)
+
+          // 3) 回任务页点「今日」筛选：应看不到它，且全部视图里仍有「加入今日」按钮
+          nav(1)
+          await sleep(500)
+          const chips = [...document.querySelectorAll('.page.tasks .filters button')]
+          const todayChip = chips.find((b) => b.textContent.trim() === '今日')
+          if (!todayChip) return { ok: false, why: '今日筛选按钮没找到' }
+          todayChip.click()
+          await sleep(350)
+          const inToday = [...document.querySelectorAll('.page.tasks .task-row .tr-title')].some((el) => el.textContent.includes(TITLE))
+
+          const allChip = chips.find((b) => b.textContent.trim() === '全部')
+          allChip.click()
+          await sleep(350)
+          const row = [...document.querySelectorAll('.page.tasks .task-row')].find((el) => el.innerText.includes(TITLE))
+          const hasAddBack = !!row && [...row.querySelectorAll('button')].some((b) => b.textContent.includes('加入今日'))
+          const hasTodayTag = !!row && [...row.querySelectorAll('.tag')].some((el) => el.textContent.includes('今日'))
+
+          // 4) 点「加入今日」应能拉回今日
+          if (row) {
+            const back = [...row.querySelectorAll('button')].find((b) => b.textContent.includes('加入今日'))
+            if (back) { back.click(); await sleep(800) }
+          }
+          const allChip2 = [...document.querySelectorAll('.page.tasks .filters button')].find((b) => b.textContent.trim() === '今日')
+          allChip2.click()
+          await sleep(350)
+          const backInToday = [...document.querySelectorAll('.page.tasks .task-row .tr-title')].some((el) => el.textContent.includes(TITLE))
+
+          return {
+            ok: !inToday && hasAddBack && !hasTodayTag && backInToday,
+            why: '今日视图误留=' + inToday + ' 有加入今日按钮=' + hasAddBack + ' 误标今日=' + hasTodayTag + ' 拉回后可见=' + backInToday
+          }
+        })()
+      `)
+      check('顺延后任务页「今日」不再列出、可一键拉回', postponeOk.ok, postponeOk.why)
+
+      // v0.3.2：专注速记（速记挂当前番茄记录，专注页可见、可补记、落库可回查）
+      const notesOk = await evaluate(`
+        (async () => {
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          const nav = (i) => document.querySelectorAll('.nav-item')[i].click()
+          const TEXT = '速记验证：背单词 20 个'
+          nav(2)
+          await sleep(500)
+          let startBtn = null
+          for (let i = 0; i < 12 && !startBtn; i++) {
+            startBtn = document.querySelector('.page.focus .btn.primary.big')
+            if (!startBtn) await sleep(250)
+          }
+          if (!startBtn) return { ok: false, why: '开始专注按钮没找到（专注页未渲染？）' }
+          startBtn.click()
+          await sleep(400)
+          const goBtn = [...document.querySelectorAll('.page.focus .confirm button')].find((b) => b.textContent.includes('开始专注 🚀'))
+          if (!goBtn) return { ok: false, why: '确认卡开始按钮没找到' }
+          goBtn.click()
+          await sleep(900)
+          const card = document.querySelector('.page.focus .notes')
+          if (!card) return { ok: false, why: '速记卡未出现（recordId 为空？）' }
+          const input = card.querySelector('.n-add input')
+          if (!input) return { ok: false, why: '速记输入框没找到' }
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+          setter.call(input, TEXT)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          await sleep(150)
+          const save = [...card.querySelectorAll('.n-add button')].find((b) => b.textContent.includes('保存'))
+          if (!save) return { ok: false, why: '保存按钮没找到' }
+          if (save.disabled) return { ok: false, why: '保存按钮仍禁用（草稿未生效）' }
+          save.click()
+          await sleep(800)
+          const shown = [...document.querySelectorAll('.page.focus .n-list li')].some((el) => el.textContent.includes('速记验证'))
+          const snap = await window.pc.invoke('pc:pomodoro:snapshot')
+          const dbNotes = snap.recordId ? await window.pc.invoke('pc:notes:by-pomodoro', snap.recordId) : []
+          const persisted = dbNotes.some((n) => String(n.content).includes('速记验证'))
+          await window.pc.invoke('pc:pomodoro:abandon', { reason: 'ui-verify' })
+          await sleep(500)
+          const cardGone = !document.querySelector('.page.focus .notes')
+          return {
+            ok: shown && persisted && cardGone,
+            why: '界面显示=' + shown + ' 库中可查=' + persisted + ' 结束后卡片收起=' + cardGone
+          }
+        })()
+      `)
+      check('专注速记挂当前番茄：补记即时显示、落库可查、结束后收起', notesOk.ok, notesOk.why)
+      // v0.3.2：pc.onEvent 必须返回退订函数（页面 v-if 频繁挂载/卸载，不退订就会累积常驻监听）
+      const offOk = await evaluate(`
+        (async () => {
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          let hits = 0
+          const off = window.pc.onEvent((e) => { if (e.type === 'settings-changed') hits++ })
+          const isFn = typeof off === 'function'
+          await window.pc.invoke('pc:settings:patch', { dailyGoalPomodoros: 3 })
+          await sleep(350)
+          const before = hits
+          if (isFn) off()
+          await window.pc.invoke('pc:settings:patch', { dailyGoalPomodoros: 3 })
+          await sleep(350)
+          const after = hits
+          let twiceSafe = true
+          try { if (isFn) off() } catch { twiceSafe = false }
+          return {
+            ok: isFn && before >= 1 && after === before && twiceSafe,
+            why: '返回函数=' + isFn + ' 退订前收到=' + before + ' 退订后=' + after + ' 二次退订安全=' + twiceSafe
+          }
+        })()
+      `)
+      check('pc.onEvent 返回退订函数（退订后不再收事件，二次退订安全）', offOk.ok, offOk.why)
     } else {
       // 6. 跨启动持久化
       const persisted = await evaluate(`

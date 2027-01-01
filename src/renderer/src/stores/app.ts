@@ -6,7 +6,7 @@ import { api, onPcEvent } from '../api'
 import type { RestRemindPayload } from '../../../shared/rest-reminder'
 import type { AppSettings, PomodoroSnapshot, Subject, Task } from '../../../shared/types'
 import type { WeekSubjectRow } from '../../../shared/stats'
-import { defaultSettings } from '../../../shared/types'
+import { defaultSettings, localDayKey } from '../../../shared/types'
 
 export interface BearBubble {
   kind: 'cheer' | 'remind' | 'comfort' | 'info' | 'away-ask'
@@ -27,7 +27,9 @@ export const useAppStore = defineStore('app', {
     bubbleTimer: 0 as ReturnType<typeof setTimeout> | 0,
     lastSnapshotState: 'idle' as string,
     prevCompletedToday: null as number | null,
-    shieldProcess: '' as string
+    shieldProcess: '' as string,
+    /** 本地日（YYYY-MM-DD）：由主进程跨天广播更新，页面据此换天，不再各自轮询 */
+    dayKey: localDayKey() as string
   }),
 
   getters: {
@@ -149,6 +151,14 @@ export const useAppStore = defineStore('app', {
           case 'tasks-changed':
             void this.refreshTasks()
             break
+          case 'day-changed': {
+            const d = e.data as { dayKey: string }
+            this.dayKey = d.dayKey
+            /* 换天：今日待办要按新的 today_date 重取，周进度也要跟着换周（周一零点） */
+            void this.refreshTasks()
+            void this.loadWeek()
+            break
+          }
           case 'note-added': {
             const d = e.data as { content: string }
             this.say('info', `已速记：${d.content.slice(0, 24)}`)

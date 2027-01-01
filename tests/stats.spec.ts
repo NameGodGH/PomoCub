@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { clock, dailyTrend, humanDuration, subjectDistribution, summarizeDay, weekStartKey, weeklySubjectProgress } from '../src/shared/stats'
+import { weekEndKey } from '../src/shared/stats'
 import type { DistractionRecord, PomodoroRecord, Task } from '../src/shared/types'
 
 function pomo(partial: Partial<PomodoroRecord>): PomodoroRecord {
@@ -164,6 +165,24 @@ describe('weekStartKey', () => {
   })
 })
 
+describe('weekEndKey', () => {
+  it('周一推到本周日，周日返回当天，跨月也正确', () => {
+    expect(weekEndKey(new Date('2026-12-07T12:00:00'))).toBe('2026-12-13') // 周一 → 周日
+    expect(weekEndKey(new Date('2026-12-13T12:00:00'))).toBe('2026-12-13') // 周日 → 当天
+    expect(weekEndKey(new Date('2026-12-06T12:00:00'))).toBe('2026-12-06') // 前一周的周日 → 当天
+    expect(weekEndKey(new Date('2026-12-30T12:00:00'))).toBe('2027-01-03') // 跨年跨月
+  })
+
+  it('与 weekStartKey 配成 7 天闭区间', () => {
+    const d = new Date('2026-12-10T09:00:00') // 周四
+    const start = weekStartKey(d)
+    const end = weekEndKey(d)
+    expect(start).toBe('2026-12-07')
+    expect(end).toBe('2026-12-13')
+    expect(new Date(end + 'T00:00:00').getTime() - new Date(start + 'T00:00:00').getTime()).toBe(6 * 86400000)
+  })
+})
+
 describe('weeklySubjectProgress', () => {
   const subjects = [
     { id: 1, name: '数学', color: '#e85d4c' },
@@ -200,6 +219,23 @@ describe('weeklySubjectProgress', () => {
   it('goal<=0 的科目不出现', () => {
     const r = weeklySubjectProgress([p(1, '2026-12-07')], subjects, { '1': 0 }, monday)
     expect(r.rows).toHaveLength(0)
+  })
+
+  it('未来日期的记录不算进本周（上界卡到周日）', () => {
+    const r = weeklySubjectProgress(
+      [
+        p(1, '2026-12-07'), // 本周一
+        p(1, '2026-12-13'), // 本周日，仍在区间内
+        p(1, '2026-12-14'), // 下周一，不算
+        p(1, '2027-01-05') // 系统时钟错乱/手改数据带进来的未来记录，不算
+      ],
+      subjects,
+      { '1': 10 },
+      monday
+    )
+    const math = r.rows.find((x) => x.subjectId === 1)!
+    expect(math.done).toBe(2)
+    expect(math.pct).toBeCloseTo(0.2)
   })
 
   it('pct 封顶 1，rows 按完成度降序', () => {

@@ -13,6 +13,7 @@ import { MonitorService } from './services/monitor.service'
 import { SleepGuardService } from './services/sleep-guard.service'
 import { CompanionService } from './services/companion.service'
 import { RestReminderService } from './services/rest-reminder.service'
+import { DayRolloverService } from './services/day-rollover.service'
 import { nowMinutes } from '../shared/sleep'
 import { TrayService } from './services/tray.service'
 import { HotkeyService } from './services/hotkey.service'
@@ -311,7 +312,21 @@ async function mainInner(): Promise<void> {
   }
   monitor.start(1000)
 
-  tickTimer = setInterval(() => engine.tick(), 1000)
+  /* ---------- 跨天：应用常挂着过夜，本地日一变就通知全窗口换天 ---------- */
+  const dayRollover = new DayRolloverService({
+    onChange: (dayKey) => {
+      // 渲染层收到后刷新今日待办/周进度/统计页高亮（Tasks 页原先没人守望，会停在前一天）
+      windows.broadcast('day-changed', { dayKey })
+      // 重推快照：completedToday 按新本地日重算，托盘/悬浮窗/今日页的「今日番茄数」一起归零
+      onSnapshot(engine.snapshot())
+      log.info('跨天：进入 ' + dayKey)
+    }
+  })
+
+  tickTimer = setInterval(() => {
+    engine.tick()
+    dayRollover.check()
+  }, 1000)
   /* ---------- 检查更新（opt-in：设置开启才查；发现新版用小熊气泡提醒一次） ---------- */
   const runUpdateCheck = (manual: boolean): Promise<UpdateCheckResult> => {
     if (!manual && !settings.checkUpdates) {

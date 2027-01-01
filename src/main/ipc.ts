@@ -11,7 +11,7 @@ import { distractionsRepo, notesRepo, pomodorosRepo, settingsRepo, statsRepo, su
 import type { PomodoroEngine } from './services/pomodoro.service'
 import type { MonitorService } from './services/monitor.service'
 import type { WindowManager } from './windows'
-import { localDayKey } from '../shared/types'
+import { NOTES_MAX_CHARS, localDayKey, localStamp, normalizeSubjectName } from '../shared/types'
 import type { AppSettings, StartPayload } from '../shared/types'
 import { dailyTrend, subjectDistribution, summarizeDay } from '../shared/stats'
 import { log } from './logger'
@@ -25,11 +25,8 @@ import { listByPomodoro } from './db/repos'
 import { aggregateDays, buildStat, computeStreak, evaluateAchievements } from '../shared/badges'
 import { distractionsToCsv, multiSectionCsv, pomodorosToCsv, tasksToCsv } from '../shared/export-csv'
 import { BACKUP_SCHEMA, backupFileName, validateBackup } from '../shared/backup'
-import { weekStartKey, weeklySubjectProgress } from '../shared/stats'
+import { weekEndKey, weekStartKey, weeklySubjectProgress } from '../shared/stats'
 import { defaultSettings } from '../shared/types'
-
-/** 速记/快速捕捉的单条文本上限（本地库无长度约束，防止刷屏式脏数据） */
-const NOTES_MAX_CHARS = 2000
 
 export interface IpcContext {
   db: DB
@@ -116,12 +113,21 @@ export function registerIpc(ctx: IpcContext): void {
 
   /* ---------- 科目 ---------- */
   ipcMain.handle('pc:subjects:list', () => subjectsRepo.list(db))
-  ipcMain.handle('pc:subjects:create', (_e, p: { name: string; color: string }) =>
-    subjectsRepo.create(db, p.name, p.color, subjectsRepo.list(db).length)
-  )
-  ipcMain.handle('pc:subjects:rename', (_e, p: { id: number; name: string; color?: string }) =>
-    subjectsRepo.rename(db, p.id, p.name, p.color)
-  )
+  ipcMain.handle('pc:subjects:create', (_e, p: { name: string; color: string }) => {
+    const name = normalizeSubjectName(p?.name)
+    if (!name) return null // 空名/纯空白：拒绝写入，否则科目标签会是空壳
+    const color = typeof p?.color === 'string' && p.color ? p.color : '#E85D4C'
+    return subjectsRepo.create(db, name, color, subjectsRepo.list(db).length)
+  })
+  ipcMain.handle('pc:subjects:rename', (_e, p: { id: number; name: string; color?: string }) => {
+    const id = Math.trunc(Number(p?.id))
+    if (!Number.isFinite(id)) return null
+    const name = normalizeSubjectName(p?.name)
+    if (!name) return null
+    const color = typeof p?.color === 'string' && p.color ? p.color : undefined
+    subjectsRepo.rename(db, id, name, color)
+    return subjectsRepo.list(db).find((s) => s.id === id) ?? null
+  })
   ipcMain.handle('pc:subjects:remove', (_e, id: number) => subjectsRepo.remove(db, id))
 
   /* ---------- 任务 ---------- */
@@ -304,7 +310,6 @@ export function registerIpc(ctx: IpcContext): void {
 
   /** 今天的网站访问（伴生扩展，一期只统计不拦截） */
   ipcMain.handle('pc:stats:web', () => ({ records: webVisitsRepo.byDay(db, localDayKey()) }))
-  ipcMain.handle('pc:stats:records', (_e, limit = 50) => pomodorosRepo.listRecent(db, limit))
 
   /** 高效时段热力 + 走神来源 Top5（全部历史,本地时区分桶） */
   ipcMain.handle('pc:stats:heatmap', () => statsRepo.heatmap(db))
@@ -325,7 +330,8 @@ export function registerIpc(ctx: IpcContext): void {
   ipcMain.handle('pc:stats:week', () => {
     const s = ctx.getSettings()
     const goals = s.subjectWeeklyGoals ?? {}
-    const week = pomodorosRepo.listRange(db, weekStartKey(), '9999-12-31')
+    // 只取本周闭区间：下界周一、上界周日（此前上界写 9999，未来日期记录也会被算进本周）
+    const week = pomodorosRepo.listRange(db, weekStartKey(), weekEndKey())
     return weeklySubjectProgress(week, subjectsRepo.list(db), goals)
   })
 
@@ -338,9 +344,11 @@ export function registerIpc(ctx: IpcContext): void {
     })
     if (r.canceled || !r.filePath) return { ok: false }
     const csv = multiSectionCsv([
-      { title: '番茄记录', csv: pomodorosToCsv(pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')) },
+      // 带上科目/任务清单：番茄表要输出名称列，否则导出结果只有一堆看不懂的 ID
+      { title: '番茄记录', csv: pomodorosToCsv(pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31'), subjectsRepo.list(db), tasksRepo.listAll(db)) },
       { title: '任务清单', csv: tasksToCsv(tasksRepo.listAll(db), subjectsRepo.list(db)) },
-      { title: '分心记录', csv: distractionsToCsv(distractionsRepo.listAll(db)) }
+      // 分心表同样带科目名：番茄ID 顺查科目，才能直接回答「哪科最容易走神」
+      { title: '分心记录', csv: distractionsToCsv(distractionsRepo.listAll(db), subjectsRepo.list(db), pomodorosRepo.listRange(db, '0000-01-01', '9999-12-31')) }
     ])
     try {
       writeFileSync(r.filePath, '\uFEFF' + csv, 'utf8')
@@ -516,7 +524,7 @@ export function registerIpc(ctx: IpcContext): void {
       counts,
       logTailLines: tail
     })
-    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    const stamp = localStamp() // 文件名用本地时间：原先 toISOString() 在东八区会早 8 小时
     const r = await dialog.showSaveDialog(windows.mainWindow(), {
       title: '导出诊断日志',
       defaultPath: 'pomocub-诊断-' + stamp + '.txt',
@@ -545,10 +553,6 @@ export function registerIpc(ctx: IpcContext): void {
     if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
       ctx.saveSettings({ floatPosition: { x: Math.round(pos.x), y: Math.round(pos.y) } })
     }
-  })
-  ipcMain.handle('pc:float:toggle', (_e, show: boolean) => {
-    if (show) windows.showFloat()
-    else windows.hideFloat()
   })
 
   /* ---------- 遮挡层 ---------- */

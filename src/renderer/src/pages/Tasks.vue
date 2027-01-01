@@ -58,9 +58,29 @@
         </div>
       </div>
       <div class="subj-list">
-        <span v-for="s in store.subjects" :key="s.id" class="subj tag" :style="{ background: s.color + '22', color: s.color }">
-          {{ s.name }} · {{ countBy(s.id) }} 任务
-          <i class="rm" @click="removeSubject(s.id)">×</i>
+        <span
+          v-for="s in store.subjects"
+          :key="s.id"
+          class="subj tag"
+          :style="{ background: s.color + '22', color: s.color }"
+        >
+          <template v-if="editingId === s.id">
+            <input
+              :ref="bindEditInput"
+              v-model="editingName"
+              class="subj-edit"
+              :maxlength="SUBJECT_NAME_MAX"
+              placeholder="科目名"
+              @keydown.enter.prevent="commitRename"
+              @keydown.esc.prevent="cancelRename"
+              @blur="commitRename"
+            />
+          </template>
+          <template v-else>
+            <span class="subj-name" title="双击改科目名" @dblclick="startRename(s)">{{ s.name }}</span>
+            · {{ countBy(s.id) }} 任务
+            <i class="rm" @click="removeSubject(s.id)">×</i>
+          </template>
         </span>
       </div>
     </div>
@@ -85,13 +105,19 @@
             <div class="tr-title">{{ t.title }}</div>
             <div class="tr-meta">
               <span v-if="subjName(t.subjectId)" class="tag">{{ subjName(t.subjectId) }}</span>
-              <span v-if="t.isToday" class="tag">📍今日</span>
+              <span v-if="inTodayList(t, store.dayKey)" class="tag">📍今日</span>
               <span v-if="t.dueDate" class="tag">📅 {{ t.dueDate }}</span>
               <span class="tag">🍅 {{ t.actualPomodoros }}/{{ t.estimatePomodoros }}</span>
               <span v-if="t.intercept !== 'follow'" class="tag">{{ t.intercept === 'strict' ? '🛡️' : '🧸' }}</span>
             </div>
           </div>
-          <button v-if="!t.isToday && t.status !== 'done'" class="btn small" @click="toToday(t.id)">加入今日</button>
+          <button
+            v-if="t.status === 'active' && !inTodayList(t, store.dayKey)"
+            class="btn small"
+            @click="toToday(t.id)"
+          >
+            加入今日
+          </button>
           <button class="btn small danger" @click="remove(t.id)">删除</button>
         </div>
         <div v-if="filtered.length === 0" class="empty">暂无任务</div>
@@ -101,10 +127,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
-import type { Task } from '../../../shared/types'
+import { SUBJECT_NAME_MAX, type Task } from '../../../shared/types'
+import { inTodayList } from '../../../shared/today-list'
 
 const store = useAppStore()
 const filter = ref<'all' | 'today' | 'active' | 'done'>('all')
@@ -132,7 +159,8 @@ const newSubject = ref('')
 
 const filtered = computed(() => {
   const list = store.allTasks
-  if (filter.value === 'today') return list.filter((t) => t.isToday)
+  // 用与主进程 `listToday` 相同的口径：顺延到明天的、往天的完成实例都不算今日
+  if (filter.value === 'today') return list.filter((t) => inTodayList(t, store.dayKey))
   if (filter.value === 'active') return list.filter((t) => t.status === 'active')
   if (filter.value === 'done') return list.filter((t) => t.status === 'done')
   return list
@@ -196,6 +224,48 @@ async function removeSubject(id: number): Promise<void> {
   await api.removeSubject(id)
   store.subjects = await api.listSubjects()
   await store.refreshTasks()
+}
+
+/* ---------- 科目重命名：双击科目标签 → 内联输入（Enter 保存 / Esc 取消 / 失焦保存） ---------- */
+
+const editingId = ref<number | null>(null)
+const editingName = ref('')
+const editInput = ref<HTMLInputElement | null>(null)
+
+/** 内联输入框的模板 ref（在 v-for 里不能用字符串 ref 取到单个元素） */
+function bindEditInput(el: unknown): void {
+  editInput.value = (el as HTMLInputElement | null) ?? null
+}
+
+async function startRename(s: { id: number; name: string }): Promise<void> {
+  editingId.value = s.id
+  editingName.value = s.name
+  await nextTick()
+  editInput.value?.focus()
+  editInput.value?.select()
+}
+
+function cancelRename(): void {
+  editingId.value = null
+  editingName.value = ''
+}
+
+async function commitRename(): Promise<void> {
+  const id = editingId.value
+  if (id === null) return
+  // 先收口再 await：Enter 与随后的 blur 会连着触发，避免重复改名
+  editingId.value = null
+  const name = editingName.value.trim()
+  editingName.value = ''
+  const prev = store.subjects.find((s) => s.id === id)
+  if (!prev || !name || name === prev.name) return
+  const saved = await api.renameSubject(id, name)
+  store.subjects = await api.listSubjects()
+  if (!saved) {
+    store.say('remind', `改名没成功：科目名不能为空，最多 ${SUBJECT_NAME_MAX} 个字～`)
+    return
+  }
+  store.say('cheer', `科目已改名为「${saved.name}」`)
 }
 </script>
 
@@ -318,6 +388,19 @@ async function removeSubject(id: number): Promise<void> {
   margin-left: 6px;
   cursor: pointer;
   opacity: 0.6;
+}
+
+.subj-name {
+  cursor: text;
+}
+
+.subj-edit {
+  width: 96px;
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: var(--card);
 }
 
 .filters {

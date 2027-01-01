@@ -104,6 +104,21 @@ export function weekStartKey(date = new Date()): string {
   return `${d.getFullYear()}-${m}-${day}`
 }
 
+/**
+ * 本周周日的日期键（YYYY-MM-DD）——与 weekStartKey 配成闭区间。
+ * 有了它才能把「本周」卡死：只写下界的话，系统时钟错乱或手改数据带进来的
+ * 未来日期记录会被算进本周，让周目标进度凭空变高。
+ */
+export function weekEndKey(date = new Date()): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const dow = d.getDay() // 0=周日
+  const diff = dow === 0 ? 0 : 7 - dow
+  d.setDate(d.getDate() + diff)
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
 export interface WeekSubjectRow {
   subjectId: number
   subjectName: string
@@ -127,11 +142,12 @@ export function weeklySubjectProgress(
   today = new Date()
 ): { rows: WeekSubjectRow[]; weekStart: string } {
   const weekStart = weekStartKey(today)
+  const weekEnd = weekEndKey(today)
   const doneOf = new Map<number, number>()
   for (const p of pomodoros) {
     if (p.status !== 'completed') continue
     if (p.subjectId === null) continue
-    if (p.dayKey < weekStart) continue
+    if (p.dayKey < weekStart || p.dayKey > weekEnd) continue // 闭区间：上周与未来都不算
     doneOf.set(p.subjectId, (doneOf.get(p.subjectId) ?? 0) + 1)
   }
   const rows: WeekSubjectRow[] = []

@@ -155,7 +155,8 @@ export class PomodoroEngine {
       totalSeconds: s.mode === 'stopwatch' ? Math.floor(this.elapsedMs() / 1000) : this.totalMs() / 1000,
       pauseCount: s.pauseCount,
       completedToday: this.store.completedTodayCount(),
-      cycleIndex: (s.cycleIndex % this.getSettings().cyclesBeforeLongBreak) + (this.isFocusing ? 1 : 0)
+      cycleIndex: (s.cycleIndex % this.getSettings().cyclesBeforeLongBreak) + (this.isFocusing ? 1 : 0),
+      recordId: s.recordId
     }
   }
 

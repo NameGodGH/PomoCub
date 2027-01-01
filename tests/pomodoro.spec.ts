@@ -309,3 +309,40 @@ describe('PomodoroEngine 崩溃恢复', () => {
     expect(engine.restore()).toBe(false)
   })
 })
+
+describe('快照暴露当前番茄记录 id（专注速记的挂载点）', () => {
+  it('空闲时没有记录 id', () => {
+    const store = memStore()
+    const { engine } = makeEngine(store)
+    expect(engine.snapshot().recordId).toBeNull()
+    expect(engine.currentRecordId).toBeNull()
+  })
+
+  it('开始专注后指向刚创建的 running 记录', () => {
+    const store = memStore()
+    const { engine } = makeEngine(store)
+    engine.start({ mode: 'pomodoro', plannedMinutes: 25 })
+    expect(store.records).toHaveLength(1)
+    expect(engine.snapshot().recordId).toBe(store.records[0].id)
+    expect(engine.snapshot().recordId).toBe(engine.currentRecordId)
+  })
+
+  it('暂停期间仍指向同一条记录（速记继续挂在这个番茄上）', () => {
+    const store = memStore()
+    const { engine } = makeEngine(store)
+    engine.start({ mode: 'pomodoro', plannedMinutes: 25 })
+    const rid = engine.snapshot().recordId
+    engine.pause()
+    expect(engine.snapshot().state).toBe('paused')
+    expect(engine.snapshot().recordId).toBe(rid)
+  })
+
+  it('完成进入休息后清空（休息不占记录，速记入口随之收起）', () => {
+    const store = memStore()
+    const { engine, advance } = makeEngine(store, { focusMinutes: 25, shortBreakMinutes: 5 })
+    engine.start({ mode: 'pomodoro', plannedMinutes: 25 })
+    advance(25 * 60_000 + 50)
+    expect(engine.currentState).toBe('break')
+    expect(engine.snapshot().recordId).toBeNull()
+  })
+})

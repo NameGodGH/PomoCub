@@ -17,6 +17,7 @@ export type BroadcastEvent =
   | { type: 'note-added'; data: { content: string } }
   | { type: 'rest-remind'; data: RestRemindPayload }
   | { type: 'quickadd-done'; data?: unknown }
+  | { type: 'day-changed'; data: { dayKey: string } }
 
 const PRELOAD = join(__dirname, '../preload/index.js')
 

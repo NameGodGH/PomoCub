@@ -43,7 +43,6 @@ const INVOKE_ALLOWED = new Set([
   'pc:stats:today',
   'pc:stats:subject',
   'pc:stats:trend',
-  'pc:stats:records',
   'pc:stats:personal',
   'pc:stats:calendar',
   'pc:stats:heatmap',
@@ -53,7 +52,6 @@ const INVOKE_ALLOWED = new Set([
   'pc:backup:import',
   'pc:stats:week',
   'pc:float:position',
-  'pc:float:toggle',
   'pc:float:set-click-through',
   'pc:shield:back',
   'pc:window:show-main',
@@ -78,7 +76,12 @@ contextBridge.exposeInMainWorld('pc', {
     if (!INVOKE_ALLOWED.has(channel)) return Promise.reject(new Error(`channel not allowed: ${channel}`))
     return ipcRenderer.invoke(channel, payload)
   },
-  onEvent(callback: (e: PcEvent) => void): void {
-    ipcRenderer.on('pc:event', (_e, data) => callback(data as PcEvent))
+  /** 订阅主进程广播；返回退订函数（页面卸载时务必调用，否则每次挂载都会多一条常驻监听） */
+  onEvent(callback: (e: PcEvent) => void): () => void {
+    const listener: Parameters<typeof ipcRenderer.on>[1] = (_e, data) => callback(data as PcEvent)
+    ipcRenderer.on('pc:event', listener)
+    return () => {
+      ipcRenderer.removeListener('pc:event', listener)
+    }
   }
 })

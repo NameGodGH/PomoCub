@@ -236,7 +236,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
@@ -427,9 +427,8 @@ interface CalendarData {
 const calendar = ref<CalendarData>({ days: [], streak: 0, achievements: [] })
 const viewYear = ref(new Date().getFullYear())
 const viewMonth = ref(new Date().getMonth() + 1)
-/** 今天(YYYY-MM-DD)。用 ref 存:页面挂着跨天时守望定时器刷新日历高亮与数据 */
-const todayKeyStr = ref(localDayKey())
-let dayWatchTimer: ReturnType<typeof setInterval> | null = null
+/** 今天(YYYY-MM-DD)：由主进程跨天广播驱动（store.dayKey），不再本页 30 秒轮询 */
+const todayKeyStr = computed(() => store.dayKey)
 const exporting = ref(false)
 
 const dows = ['日', '一', '二', '三', '四', '五', '六']
@@ -558,17 +557,12 @@ async function refresh(): Promise<void> {
 
 onMounted(() => {
   void refresh()
-  /* 跨天守望:挂着过夜后日期一变就重刷统计与「今天」高亮 */
-  dayWatchTimer = setInterval(() => {
-    const k = localDayKey()
-    if (k === todayKeyStr.value) return
-    todayKeyStr.value = k
-    void refresh()
-  }, 30 * 1000)
 })
-onUnmounted(() => {
-  if (dayWatchTimer) clearInterval(dayWatchTimer)
-})
+/* 跨天：主进程广播 day-changed → store.dayKey 更新 → 重刷统计与日历「今天」高亮 */
+watch(
+  () => store.dayKey,
+  () => void refresh()
+)
 </script>
 
 <style scoped>
