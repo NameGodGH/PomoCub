@@ -58,6 +58,8 @@ export const api = {
     window.pc.invoke<QuickNoteRecord[]>('pc:notes:by-pomodoro', id),
   /** 手动补一条速记（挂当前番茄；无进行中记录时挂 null） */
   addNote: (content: string) => window.pc.invoke<number>('pc:notes:add', content),
+  /** 删除一条速记；返回是否删成功 */
+  removeNote: (id: number) => window.pc.invoke<boolean>('pc:notes:remove', id),
 
   /* 分心 */
   setPassword: (pw: string | null) => window.pc.invoke<AppSettings>('pc:settings:set-password', pw),

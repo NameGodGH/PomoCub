@@ -55,7 +55,10 @@
           <small>{{ notes.length ? notes.length + ' 条' : '想到什么就记下来，不打断计时' }} · Alt+Shift+N</small>
         </div>
         <ul v-if="notes.length" class="n-list">
-          <li v-for="n in notes" :key="n.id">{{ n.content }}</li>
+          <li v-for="n in notes" :key="n.id">
+            <span class="n-text">{{ n.content }}</span>
+            <button class="n-del" title="删除这条速记" :disabled="noteBusy" @click="removeNote(n.id)">✕</button>
+          </li>
         </ul>
         <div class="n-add">
           <input v-model="noteDraft" :maxlength="NOTE_MAX" placeholder="记一笔…（Enter 保存）" @keyup.enter="addNote" />
@@ -394,6 +397,18 @@ async function addNote(): Promise<void> {
   }
 }
 
+/** 删错的一条速记：以库为准回读，删失败（比如别的窗口已删）也不会留下幽灵条目 */
+async function removeNote(id: number): Promise<void> {
+  if (noteBusy.value) return
+  noteBusy.value = true
+  try {
+    await api.removeNote(id)
+    await loadNotes()
+  } finally {
+    noteBusy.value = false
+  }
+}
+
 /** 换番茄记录就换一批速记 */
 watch(() => store.snapshot?.recordId, () => void loadNotes(), { immediate: true })
 /** 快捷键速记发生在迷你窗，主进程广播 note-added 后刷新本页 */
@@ -628,8 +643,37 @@ onUnmounted(() => {
 }
 
 .n-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   margin: 3px 0;
+}
+
+.n-text {
+  flex: 1;
   word-break: break-word;
+}
+
+/* 删除按钮平时几乎隐身，鼠标移上去才亮，避免速记列表看起来像一堆控件 */
+.n-del {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.5;
+  opacity: 0.35;
+  cursor: pointer;
+}
+
+.n-del:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--danger);
+}
+
+.n-del:disabled {
+  cursor: default;
 }
 
 .n-add {

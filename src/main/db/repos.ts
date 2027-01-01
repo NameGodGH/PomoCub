@@ -552,7 +552,16 @@ export const notesRepo = {
     return r.lastInsertRowid
   },
   listByPomodoro(db: DB, pomodoroId: number): QuickNoteRecord[] {
-    return all<QuickNoteRecord>(db, 'SELECT id, pomodoro_id, content, created_at FROM quick_notes WHERE pomodoro_id = ? ORDER BY id', pomodoroId)
+    // 列别名必须显式给：all() 原样返回 sqlite 的列名，不做驼峰转换，
+    // 否则渲染层拿到的 pomodoroId/createdAt 全是 undefined（类型声明在撒谎）
+    return all<QuickNoteRecord>(db,
+      'SELECT id, pomodoro_id AS pomodoroId, content, created_at AS createdAt FROM quick_notes WHERE pomodoro_id = ? ORDER BY id',
+      pomodoroId
+    )
+  },
+  /** 删除一条速记；返回是否真的删掉了（id 不存在时 false，不抛错） */
+  remove(db: DB, id: number): boolean {
+    return run(db, 'DELETE FROM quick_notes WHERE id = ?', id).changes > 0
   }
 }
 

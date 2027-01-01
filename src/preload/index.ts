@@ -33,6 +33,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:pomodoro:switch-task',
   'pc:notes:add',
   'pc:notes:by-pomodoro',
+  'pc:notes:remove',
   'pc:quickadd:submit',
   'pc:distractions:today',
   'pc:distractions:by-pomodoro',

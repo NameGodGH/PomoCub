@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Database as SqliteDatabase } from 'node-sqlite3-wasm'
 import { openDatabase, closeDatabase, run, get } from '../src/main/db'
 import type { DB } from '../src/main/db'
-import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, statsRepo } from '../src/main/db/repos'
+import { subjectsRepo, tasksRepo, pomodorosRepo, distractionsRepo, settingsRepo, stateRepo, webVisitsRepo, statsRepo, notesRepo } from '../src/main/db/repos'
 import { defaultSettings, localDayKey } from '../src/shared/types'
 import type { PomodoroRecord, DistractionRecord } from '../src/shared/types'
 
@@ -461,5 +461,55 @@ describe('statsRepo.heatmap', () => {
     expect(s.byHour.every((h) => h.done === 0 && h.total === 0)).toBe(true)
     expect(s.bestHour).toBeNull()
     expect(s.topSources).toEqual([])
+  })
+})
+
+
+describe('速记仓储 notesRepo', () => {
+  it('add 返回自增 id，listByPomodoro 按 id 升序返回该条番茄的速记', () => {
+    const a = notesRepo.add(db, 1, '第一想法')
+    const b = notesRepo.add(db, 1, '第二想法')
+    notesRepo.add(db, 2, '别的番茄的速记')
+    expect(b).toBeGreaterThan(a)
+    const list = notesRepo.listByPomodoro(db, 1)
+    expect(list.map((n) => n.content)).toEqual(['第一想法', '第二想法'])
+    expect(list[0].pomodoroId).toBe(1)
+    expect(list[0].createdAt).toBeTruthy()
+  })
+
+  it('pomodoroId 传 null 也能落库（没有进行中番茄时记的速记）', () => {
+    const id = notesRepo.add(db, null, '游离速记')
+    expect(id).toBeGreaterThan(0)
+    const row = get<{ pomodoro_id: number | null; content: string }>(
+      db,
+      'SELECT pomodoro_id, content FROM quick_notes WHERE id = ?',
+      id
+    )
+    expect(row).toEqual({ pomodoro_id: null, content: '游离速记' })
+  })
+
+  it('remove 删掉已有速记返回 true，回读列表里不再出现', () => {
+    const id = notesRepo.add(db, 3, '待删除')
+    notesRepo.add(db, 3, '要保留')
+    expect(notesRepo.remove(db, id)).toBe(true)
+    expect(notesRepo.listByPomodoro(db, 3).map((n) => n.content)).toEqual(['要保留'])
+  })
+
+  it('remove 不存在的 id 返回 false 且不抛错、不影响其他速记', () => {
+    const keep = notesRepo.add(db, 4, '别动我')
+    expect(notesRepo.remove(db, 999999)).toBe(false)
+    expect(notesRepo.remove(db, keep + 1)).toBe(false)
+    expect(notesRepo.listByPomodoro(db, 4)).toHaveLength(1)
+  })
+
+  it('remove 只删指定那条，同番茄的其他速记与别的番茄的速记都保留', () => {
+    const x = notesRepo.add(db, 5, 'x')
+    const y = notesRepo.add(db, 5, 'y')
+    notesRepo.add(db, 6, 'z')
+    expect(notesRepo.remove(db, x)).toBe(true)
+    expect(notesRepo.listByPomodoro(db, 5).map((n) => n.content)).toEqual(['y'])
+    expect(notesRepo.listByPomodoro(db, 6).map((n) => n.content)).toEqual(['z'])
+    expect(notesRepo.remove(db, y)).toBe(true)
+    expect(notesRepo.listByPomodoro(db, 5)).toEqual([])
   })
 })

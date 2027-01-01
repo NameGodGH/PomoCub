@@ -230,6 +230,12 @@ export function registerIpc(ctx: IpcContext): void {
     return id
   })
   ipcMain.handle('pc:notes:by-pomodoro', (_e, pomodoroId: number) => notesRepo.listByPomodoro(db, pomodoroId))
+  ipcMain.handle('pc:notes:remove', (_e, id: unknown) => {
+    // 渲染层传上来的 id 一律当不可信输入：非正整数直接拒绝，避免全表 DELETE 之类的误伤
+    const n = typeof id === 'number' ? id : Number(id)
+    if (!Number.isInteger(n) || n <= 0) return false
+    return notesRepo.remove(db, n)
+  })
 
   /* ---------- 快速捕捉 ---------- */
   ipcMain.handle('pc:quickadd:submit', (_e, p: { mode: 'task' | 'note'; text: string }) => {
