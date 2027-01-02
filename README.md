@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B-blue)]()
 [![Electron](https://img.shields.io/badge/Electron-33-9feaf9)]()
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)]()
-[![Version](https://img.shields.io/badge/version-0.3.2-ff6b57)]()
+[![Version](https://img.shields.io/badge/version-0.3.3-ff6b57)]()
 
 > 电脑既是学习工具，也是最大的娱乐入口。小熊番茄为「在电脑前备考」这个场景而生：
 > 拦住游戏与视频、放行网课与词典、用一只小熊陪你专注，并用数据帮你发现偏科。
@@ -58,7 +58,7 @@
 
 ## 📥 下载与运行
 
-**最新版 v0.3.2 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.2/PomoCub-0.3.2-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.2/PomoCub-0.3.2-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.2)）
+**最新版 v0.3.3 直链**：[安装版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.3/PomoCub-0.3.3-Setup.exe) · [便携版](https://github.com/NameGodGH/PomoCub/releases/download/v0.3.3/PomoCub-0.3.3-Portable.exe)（更新说明见 [Releases](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.3)）
 
 **方式一：安装版（推荐）**
 
@@ -162,9 +162,10 @@ PomoCub addresses a unique pain point: the same PC is both a study tool (online 
 - 📈 **New in v0.2.9** — focus-time heatmap + top-5 distraction sources, refreshed installer wizard; Ebbinghaus review removed (back to core focus).
 - 🛠️ **New in v0.3.0** — stability pass from six audit rounds: full-field settings normalization (corrupt data can no longer break the UI), validation on list / floating-widget IPC payloads, window sandbox hardening, exam mode actually enforces strict discipline, unified streak calculation, plus a Chinese startup-failure dialog and clearer clipboard-retry feedback.
 - ✏️🔌 **New in v0.3.2** — subject rename (double-click a subject chip, Enter to save, names normalized to 24 chars), readable CSV export (local timestamps, task/subject names, Chinese enum labels), automatic day rollover at midnight without restarting, task-page "today" filter now shares one pure function with the main process (with a real-SQLite parity test), focus-session scratch notes shown on the focus page (`pc:notes:add` revived), `pc.onEvent` now returns an unsubscribe function (fixes a listener leak), plus two dead IPC channels removed and a new static three-layer IPC consistency test.
+- 🗒️ **New in v0.3.3** — quick notes get a history view: the stats page now lists recent notes across pomodoros and days (with date + subject), and any mistaken note can be deleted from either the focus page or the history card.
 - 🛠️ **New in v0.3.1** — code-level self-audit round seven: the bear-page streak now uses full history (no longer truncated at 14 days), system dark/light changes are actually followed (main window + floating widget), the bedtime shield clock ticks live, abandoning a pomodoro shows the comfort bubble again, plus type completeness and IPC text bounds.
 
-**Download** — grab `PomoCub-0.3.2-Setup.exe` (installer, recommended) or `PomoCub-0.3.2-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.2) (Windows 10 1809+, x64).
+**Download** — grab `PomoCub-0.3.3-Setup.exe` (installer, recommended) or `PomoCub-0.3.3-Portable.exe` from the [Releases page](https://github.com/NameGodGH/PomoCub/releases/tag/v0.3.3) (Windows 10 1809+, x64).
 
 **Develop** — `npm install && npm run dev`. Zero native compilation required. See [开发指南.md](./开发指南.md) (Chinese) for the full architecture guide.
 
