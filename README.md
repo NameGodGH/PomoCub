@@ -93,7 +93,7 @@ npm run dev      # 开发模式（热重载）
 
 ```bash
 npm run dev        # 开发（HMR）
-npm test           # 单元测试（vitest，310 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
+npm test           # 单元测试（vitest，317 例：状态机 / 统计 / 监测 / 数据库 / 各新功能）
 npm run typecheck  # 类型检查（tsc + vue-tsc）
 npm run build      # 生产构建
 npm run dist       # 打包双轨 exe（dist/小熊番茄安装版-x.y.z.exe + 小熊番茄便携版-x.y.z.exe）

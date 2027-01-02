@@ -618,6 +618,33 @@ async function runPhase(label, isFirstRun) {
         })()
       `)
       check('统计页速记回看：跨番茄列出、显示日期、可一键删除', histOk.ok, histOk.why)
+      // v0.3.3：IPC 入参兜底（非法 id / 非法 days 不能抛，否则渲染层 Promise.all 整块空白）
+      const guardOk = await evaluate(`
+        (async () => {
+          const isArr = (v) => Array.isArray(v)
+          const out = {}
+          try {
+            out.noteJunk = isArr(await window.pc.invoke('pc:notes:by-pomodoro', 'abc'))
+            out.noteNeg = isArr(await window.pc.invoke('pc:notes:by-pomodoro', -1))
+            out.distJunk = isArr(await window.pc.invoke('pc:distractions:by-pomodoro', null))
+            const t0 = await window.pc.invoke('pc:stats:trend', 0)
+            const tBad = await window.pc.invoke('pc:stats:trend', 'abc')
+            out.trend0 = isArr(t0.trend) && t0.trend.length === 1
+            out.trendBad = isArr(tBad.trend) && tBad.trend.length === 7
+            const rec = await window.pc.invoke('pc:notes:recent', 0)
+            // 夹到 1..200：库里此刻可能一条速记都没有（前面的用例已删），只断言「没抛且是数组」
+            out.recent0 = isArr(rec) && rec.length <= 200
+            out.threw = false
+          } catch (e) {
+            out.threw = String(e && e.message ? e.message : e)
+          }
+          return {
+            ok: !out.threw && out.noteJunk && out.noteNeg && out.distJunk && out.trend0 && out.trendBad && out.recent0,
+            why: JSON.stringify(out)
+          }
+        })()
+      `)
+      check('IPC 入参兜底：非法 id 返回空列表、非法 days 夹到合法区间，均不抛错', guardOk.ok, guardOk.why)
       // v0.3.2：pc.onEvent 必须返回退订函数（页面 v-if 频繁挂载/卸载，不退订就会累积常驻监听）
       const offOk = await evaluate(`
         (async () => {

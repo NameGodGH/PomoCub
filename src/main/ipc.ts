@@ -27,6 +27,7 @@ import { distractionsToCsv, multiSectionCsv, pomodorosToCsv, tasksToCsv } from '
 import { BACKUP_SCHEMA, backupFileName, validateBackup } from '../shared/backup'
 import { weekEndKey, weekStartKey, weeklySubjectProgress } from '../shared/stats'
 import { defaultSettings } from '../shared/types'
+import { clampInt, positiveIntOrNull } from '../shared/ipc-guard'
 
 export interface IpcContext {
   db: DB
@@ -229,17 +230,19 @@ export function registerIpc(ctx: IpcContext): void {
     windows.broadcast('note-added', { content })
     return id
   })
-  ipcMain.handle('pc:notes:by-pomodoro', (_e, pomodoroId: number) => notesRepo.listByPomodoro(db, pomodoroId))
+  ipcMain.handle('pc:notes:by-pomodoro', (_e, raw: unknown) => {
+    // 非法 id 直接返回空列表：宁可少一次查询，也不让渲染层的 Promise.all 整体崩
+    const id = positiveIntOrNull(raw)
+    return id === null ? [] : notesRepo.listByPomodoro(db, id)
+  })
   ipcMain.handle('pc:notes:recent', (_e, raw: unknown) => {
     // limit 同样当不可信输入夹住：1..200，非法值退回默认 50，避免一次把整库速记拉给渲染层
-    const n = typeof raw === 'number' ? raw : Number(raw)
-    const limit = Number.isFinite(n) ? Math.min(200, Math.max(1, Math.trunc(n))) : 50
-    return notesRepo.listRecent(db, limit)
+    return notesRepo.listRecent(db, clampInt(raw, 1, 200, 50))
   })
   ipcMain.handle('pc:notes:remove', (_e, id: unknown) => {
     // 渲染层传上来的 id 一律当不可信输入：非正整数直接拒绝，避免全表 DELETE 之类的误伤
-    const n = typeof id === 'number' ? id : Number(id)
-    if (!Number.isInteger(n) || n <= 0) return false
+    const n = positiveIntOrNull(id)
+    if (n === null) return false
     return notesRepo.remove(db, n)
   })
 
@@ -260,7 +263,10 @@ export function registerIpc(ctx: IpcContext): void {
   /* ---------- 分心与误报 ---------- */
   // 本地日期：UTC 截断在凌晨会把昨天的走神当今天（自查 bug）
   ipcMain.handle('pc:distractions:today', () => distractionsRepo.listByDay(db, localDayKey()))
-  ipcMain.handle('pc:distractions:by-pomodoro', (_e, id: number) => distractionsRepo.listByPomodoro(db, id))
+  ipcMain.handle('pc:distractions:by-pomodoro', (_e, raw: unknown) => {
+    const id = positiveIntOrNull(raw)
+    return id === null ? [] : distractionsRepo.listByPomodoro(db, id)
+  })
   ipcMain.handle('pc:distractions:mark-fp', (_e, p: { id: number; flag: boolean }) => {
     distractionsRepo.markFalsePositive(db, p.id, p.flag)
   })
@@ -309,7 +315,9 @@ export function registerIpc(ctx: IpcContext): void {
     return { distribution: subjectDistribution(pomos), subjects: subjectsRepo.list(db) }
   })
 
-  ipcMain.handle('pc:stats:trend', (_e, days = 7) => {
+  ipcMain.handle('pc:stats:trend', (_e, rawDays: unknown = 7) => {
+    // days 非法（0/负数/NaN）会让 keys 为空 → keys[0]=undefined 直接进 SQL，这里夹到 1..365
+    const days = clampInt(rawDays, 1, 365, 7)
     const keys: string[] = []
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date()
