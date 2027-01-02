@@ -6,6 +6,7 @@ import type {
   DistractionRecord,
   PomodoroRecord,
   PomodoroSnapshot,
+  QuickNoteHistory,
   QuickNoteRecord,
   Subject,
   Task,
@@ -60,6 +61,8 @@ export const api = {
   addNote: (content: string) => window.pc.invoke<number>('pc:notes:add', content),
   /** 删除一条速记；返回是否删成功 */
   removeNote: (id: number) => window.pc.invoke<boolean>('pc:notes:remove', id),
+  /** 最近的速记（跨番茄跨天），统计页速记回看用 */
+  notesRecent: (limit = 50) => window.pc.invoke<QuickNoteHistory[]>('pc:notes:recent', limit),
 
   /* 分心 */
   setPassword: (pw: string | null) => window.pc.invoke<AppSettings>('pc:settings:set-password', pw),

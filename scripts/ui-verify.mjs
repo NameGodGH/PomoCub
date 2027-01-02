@@ -594,6 +594,30 @@ async function runPhase(label, isFirstRun) {
         })()
       `)
       check('专注速记挂当前番茄：补记即时显示、落库可查、结束后收起', notesOk.ok, notesOk.why)
+      // v0.3.3：统计页速记回看（跨番茄跨天列出、显示日期、可一键删除）
+      const histOk = await evaluate(`
+        (async () => {
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+          const nav = (i) => document.querySelectorAll('.nav-item')[i].click()
+          nav(4)
+          await sleep(900)
+          const card = document.querySelector('.page.stats .notes-hist')
+          if (!card) return { ok: false, why: '速记回看卡未出现' }
+          const row = [...card.querySelectorAll('.nh-list li')].find((el) => el.textContent.includes('速记验证'))
+          if (!row) return { ok: false, why: '回看卡里没找到刚记的速记' }
+          const dayTxt = (row.querySelector('.nh-day') || {}).textContent || ''
+          const showsDay = dayTxt.trim().length === 5 && dayTxt.trim()[2] === '-'
+          const del = row.querySelector('.nh-del')
+          if (!del) return { ok: false, why: '删除按钮没找到' }
+          del.click()
+          await sleep(700)
+          const goneUi = ![...card.querySelectorAll('.nh-list li')].some((el) => el.textContent.includes('速记验证'))
+          const dbRows = await window.pc.invoke('pc:notes:recent', 200)
+          const goneDb = !dbRows.some((n) => String(n.content).includes('速记验证'))
+          return { ok: showsDay && goneUi && goneDb, why: '日期列=' + showsDay + ' 界面已删=' + goneUi + ' 库中已删=' + goneDb }
+        })()
+      `)
+      check('统计页速记回看：跨番茄列出、显示日期、可一键删除', histOk.ok, histOk.why)
       // v0.3.2：pc.onEvent 必须返回退订函数（页面 v-if 频繁挂载/卸载，不退订就会累积常驻监听）
       const offOk = await evaluate(`
         (async () => {

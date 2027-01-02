@@ -502,6 +502,34 @@ describe('速记仓储 notesRepo', () => {
     expect(notesRepo.listByPomodoro(db, 4)).toHaveLength(1)
   })
 
+  it('listRecent 按时间倒序返回，limit 生效', () => {
+    const day = '2026-12-30'
+    const pomoId = pomodorosRepo.insert(db, pomoRecord({ dayKey: day, subjectId: 9 }))
+    const a = notesRepo.add(db, pomoId, '回看甲')
+    const b = notesRepo.add(db, pomoId, '回看乙')
+    const c = notesRepo.add(db, pomoId, '回看丙')
+    const list = notesRepo.listRecent(db, 2)
+    expect(list.map((n) => n.id)).toEqual([c, b])
+    expect(list.map((n) => n.content)).toEqual(['回看丙', '回看乙'])
+    expect(notesRepo.listRecent(db, 50).some((n) => n.id === a)).toBe(true)
+  })
+
+  it('listRecent 通过 LEFT JOIN 带出番茄的 dayKey 与 subjectId', () => {
+    const pomoId = pomodorosRepo.insert(db, pomoRecord({ dayKey: '2026-12-28', subjectId: 7 }))
+    const id = notesRepo.add(db, pomoId, '带日期科目')
+    const row = notesRepo.listRecent(db, 50).find((n) => n.id === id)
+    expect(row).toMatchObject({ content: '带日期科目', pomodoroId: pomoId, dayKey: '2026-12-28', subjectId: 7 })
+  })
+
+  it('listRecent 不丢没挂番茄的速记（pomodoroId/dayKey/subjectId 全为 null）', () => {
+    const id = notesRepo.add(db, null, '游离回看')
+    const row = notesRepo.listRecent(db, 50).find((n) => n.id === id)
+    expect(row).toBeDefined()
+    expect(row!.pomodoroId).toBeNull()
+    expect(row!.dayKey).toBeNull()
+    expect(row!.subjectId).toBeNull()
+  })
+
   it('remove 只删指定那条，同番茄的其他速记与别的番茄的速记都保留', () => {
     const x = notesRepo.add(db, 5, 'x')
     const y = notesRepo.add(db, 5, 'y')

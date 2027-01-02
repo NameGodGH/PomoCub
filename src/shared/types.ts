@@ -104,6 +104,12 @@ export interface QuickNoteRecord {
   createdAt: string
 }
 
+/** 速记回看用：连带所在番茄的本地日与科目（速记本身只存 pomodoro_id，没挂番茄时两者为 null） */
+export interface QuickNoteHistory extends QuickNoteRecord {
+  dayKey: string | null
+  subjectId: number | null
+}
+
 /* ============ 运行时状态（悬浮窗/主界面/托盘共享） ============ */
 
 export interface PomodoroSnapshot {

@@ -24,6 +24,7 @@ import type {
   HourStat,
   DistractionSource,
   PomodoroRecord,
+  QuickNoteHistory,
   QuickNoteRecord,
   RepeatRule,
   Subject,
@@ -557,6 +558,20 @@ export const notesRepo = {
     return all<QuickNoteRecord>(db,
       'SELECT id, pomodoro_id AS pomodoroId, content, created_at AS createdAt FROM quick_notes WHERE pomodoro_id = ? ORDER BY id',
       pomodoroId
+    )
+  },
+  /**
+   * 最近 N 条速记（跨番茄、跨天），供统计页「速记回看」。
+   * LEFT JOIN 而不是 INNER JOIN：quick_notes 允许 pomodoro_id 为 null（快速捕捉时没在专注），
+   * 这类速记也必须能回看，只是 dayKey/subjectId 为 null。
+   */
+  listRecent(db: DB, limit: number): QuickNoteHistory[] {
+    return all<QuickNoteHistory>(db,
+      'SELECT n.id AS id, n.content AS content, n.created_at AS createdAt, n.pomodoro_id AS pomodoroId, ' +
+        'p.day_key AS dayKey, p.subject_id AS subjectId ' +
+        'FROM quick_notes n LEFT JOIN pomodoros p ON p.id = n.pomodoro_id ' +
+        'ORDER BY n.id DESC LIMIT ?',
+      limit
     )
   },
   /** 删除一条速记；返回是否真的删掉了（id 不存在时 false，不抛错） */

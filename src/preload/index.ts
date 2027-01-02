@@ -34,6 +34,7 @@ const INVOKE_ALLOWED = new Set([
   'pc:notes:add',
   'pc:notes:by-pomodoro',
   'pc:notes:remove',
+  'pc:notes:recent',
   'pc:quickadd:submit',
   'pc:distractions:today',
   'pc:distractions:by-pomodoro',

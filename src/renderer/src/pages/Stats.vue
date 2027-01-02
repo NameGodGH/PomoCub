@@ -209,6 +209,24 @@
       <p class="hint">标记为「我需要的」不计入走神统计（比如查词典、看网课）。同一软件误报 3 次后，小熊会建议加入白名单（P1）。</p>
     </div>
 
+    <!-- 速记回看：跨番茄、跨天汇总专注时随手记的念头 -->
+    <div class="card block notes-hist">
+      <div class="sec-head">
+        <h3>🗒️ 速记回看（最近 {{ notesRecent.length }} 条）</h3>
+        <button class="btn small" @click="loadNotesRecent">刷新</button>
+      </div>
+      <div v-if="notesRecent.length === 0" class="empty">还没有速记。专注时随手记下的念头会汇总到这里。</div>
+      <ul v-else class="nh-list">
+        <li v-for="n in notesRecent" :key="n.id">
+          <span class="nh-day">{{ n.dayKey ? n.dayKey.slice(5) : '—' }}</span>
+          <span class="nh-subj" :style="{ color: subjColor(n.subjectId) }">{{ n.pomodoroId === null ? '速记' : subjName(n.subjectId) }}</span>
+          <span class="nh-text">{{ n.content }}</span>
+          <button class="nh-del" :disabled="noteBusy" title="删除这条速记" @click="removeNote(n.id)">✕</button>
+        </li>
+      </ul>
+      <p class="hint">只存在你自己的电脑上；记错的可以点 ✕ 删掉。</p>
+    </div>
+
     <!-- 个人纪录 -->
     <div class="card block records">
       <div class="sec-head">
@@ -241,7 +259,7 @@ import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { humanDuration } from '../../../shared/stats'
 import { buildDailyReport, formatDailyReport, buildWeeklyReport, formatWeeklyReport } from '../../../shared/report'
-import type { DistractionRecord, HeatmapStats } from '../../../shared/types'
+import type { DistractionRecord, HeatmapStats, QuickNoteHistory } from '../../../shared/types'
 import { firstWeekdayOfMonth, heatLevel, monthDayKeys } from '../../../shared/badges'
 import type { DayHeat } from '../../../shared/badges'
 import { localDayKey, daysUntilGaokao } from '../../../shared/types'
@@ -267,6 +285,26 @@ const calibRows = computed(() => calib.value?.rows ?? [])
 const calibVerdict = computed(() => calib.value?.verdict ?? '')
 function calibBar(c: CalibrationRow): number {
   return c.ratio === null ? 0 : Math.min(100, Math.round(c.ratio * 100))
+}
+
+// ---------- 速记回看（v0.3.3） ----------
+const notesRecent = ref<QuickNoteHistory[]>([])
+const noteBusy = ref(false)
+
+async function loadNotesRecent(): Promise<void> {
+  notesRecent.value = await api.notesRecent(20)
+}
+
+async function removeNote(id: number): Promise<void> {
+  if (noteBusy.value) return
+  noteBusy.value = true
+  try {
+    await api.removeNote(id)
+    // 只摘掉本地这一行：整页重刷会让列表滚动位置和「刚删掉的那条」一起消失得更突兀
+    notesRecent.value = notesRecent.value.filter((n) => n.id !== id)
+  } finally {
+    noteBusy.value = false
+  }
 }
 
 // ---------- 分享卡 ----------
@@ -530,7 +568,7 @@ async function markFp(d: DistractionRecord): Promise<void> {
 }
 
 async function refresh(): Promise<void> {
-  const [today, subj, tr, personal, cal, wk, webs, hm] = await Promise.all([
+  const [today, subj, tr, personal, cal, wk, webs, hm, notes] = await Promise.all([
     api.statsToday(),
     api.statsSubject(),
     api.statsTrend(7),
@@ -538,7 +576,8 @@ async function refresh(): Promise<void> {
     api.statsCalendar(),
     api.statsWeek(),
     api.statsWeb(),
-    api.statsHeatmap()
+    api.statsHeatmap(),
+    api.notesRecent(20)
   ])
   summary.value = today.summary
   intercepted.value = today.intercepted
@@ -551,6 +590,7 @@ async function refresh(): Promise<void> {
   weekStart.value = wk.weekStart
   web.value = webs.records
   heat.value = hm
+  notesRecent.value = notes
   calib.value = calibrateEstimates(await api.listTasks(), store.subjects)
   drawShare()
 }
@@ -1004,5 +1044,64 @@ watch(
   border-radius: 12px;
   box-shadow: var(--shadow, 0 6px 24px rgba(120, 80, 40, 0.14));
   display: block;
+}
+
+/* ---- 速记回看（v0.3.3） ---- */
+.notes-hist .nh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.notes-hist .nh-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.notes-hist .nh-list li:hover {
+  background: rgba(196, 106, 60, 0.06);
+}
+
+.nh-day {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.nh-subj {
+  font-size: 12px;
+  flex: 0 0 auto;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nh-text {
+  flex: 1;
+  word-break: break-word;
+}
+
+.nh-del {
+  opacity: 0.35;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.nh-del:hover:not(:disabled) {
+  opacity: 1;
+  color: var(--danger);
 }
 </style>

@@ -230,6 +230,12 @@ export function registerIpc(ctx: IpcContext): void {
     return id
   })
   ipcMain.handle('pc:notes:by-pomodoro', (_e, pomodoroId: number) => notesRepo.listByPomodoro(db, pomodoroId))
+  ipcMain.handle('pc:notes:recent', (_e, raw: unknown) => {
+    // limit 同样当不可信输入夹住：1..200，非法值退回默认 50，避免一次把整库速记拉给渲染层
+    const n = typeof raw === 'number' ? raw : Number(raw)
+    const limit = Number.isFinite(n) ? Math.min(200, Math.max(1, Math.trunc(n))) : 50
+    return notesRepo.listRecent(db, limit)
+  })
   ipcMain.handle('pc:notes:remove', (_e, id: unknown) => {
     // 渲染层传上来的 id 一律当不可信输入：非正整数直接拒绝，避免全表 DELETE 之类的误伤
     const n = typeof id === 'number' ? id : Number(id)
